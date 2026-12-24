@@ -6,23 +6,31 @@ import {
   createStudySessionId,
   getCalendarDayStatus,
   getDailyStudyMap,
+  getDefaultRestDaysConfig,
   getIntensityLevel,
   getRecentSessions,
   getSessionsForWeek,
   getStudyStreakDays,
   getSubjectHistoryTotals,
+  getWeekdayIndex,
   getWeekEndKey,
   getWeeklyStudySummary,
   getWeekStartKey,
+  isRestDay,
   isValidDateKey,
+  isWeekdayIndex,
+  MAX_STORED_REST_DATES,
   MAX_STORED_SESSIONS,
   parseDateKey,
+  sanitizeRestDaysConfig,
   sanitizeStudySession,
   sanitizeStudySessions,
   shiftYearMonth,
+  toggleRestDate,
+  toggleRestWeekday,
   toLocalDateKey,
 } from './history';
-import type { StudySession } from './types';
+import type { RestDaysConfig, StudySession } from './types';
 
 function makeSession(
   overrides: Partial<StudySession> & Pick<StudySession, 'id' | 'subjectId' | 'subjectName'>,
@@ -361,13 +369,64 @@ describe('daily, weekly, monthly, and subject aggregations', () => {
     expect(futureCell?.status).toBe('default');
   });
 
-  it('classifies calendar day status as studied, missed, or default', () => {
+  it('classifies calendar day status as studied, rest, missed, or default', () => {
     expect(getCalendarDayStatus('2026-12-20', 120, '2026-12-24')).toBe('studied');
     expect(getCalendarDayStatus('2026-12-24', 60, '2026-12-24')).toBe('studied');
     expect(getCalendarDayStatus('2026-12-23', 0, '2026-12-24')).toBe('missed');
     expect(getCalendarDayStatus('2026-12-24', 0, '2026-12-24')).toBe('default');
     expect(getCalendarDayStatus('2026-12-25', 0, '2026-12-24')).toBe('default');
     expect(getCalendarDayStatus('2026-12-25', 600, '2026-12-24')).toBe('studied');
+    expect(getCalendarDayStatus('2026-12-23', 0, '2026-12-24', true)).toBe('rest');
+    expect(getCalendarDayStatus('2026-12-24', 0, '2026-12-24', true)).toBe('rest');
+    expect(getCalendarDayStatus('2026-12-25', 0, '2026-12-24', true)).toBe('rest');
+    expect(getCalendarDayStatus('2026-12-23', 300, '2026-12-24', true)).toBe('studied');
+  });
+
+  it('builds monthly calendar grid with rest days and scales daily intensity target', () => {
+    // 2026-12-22 is Tuesday (weekday 1), 2026-12-26 is Saturday (weekday 5), 2026-12-27 is Sunday (weekday 6)
+    const restDays: RestDaysConfig = {
+      weekdays: [5, 6],
+      dates: ['2026-12-22'],
+      excludedDates: [],
+    };
+    const sessions: StudySession[] = [
+      makeSession({
+        id: 'rest-study',
+        subjectId: 'math',
+        subjectName: 'Matemática',
+        durationSeconds: 3600,
+        dateKey: '2026-12-20', // Sunday (rest weekday) with study
+        completedAt: '2026-12-20T10:00:00.000Z',
+      }),
+      makeSession({
+        id: 'intensity-check',
+        subjectId: 'math',
+        subjectName: 'Matemática',
+        durationSeconds: 3600,
+        dateKey: '2026-12-21', // Monday
+        completedAt: '2026-12-21T10:00:00.000Z',
+      }),
+    ];
+
+    // Weekly goal 5h (18000s) / 5 planned study days = 3600s/day -> 3600s reaches intensity level 4
+    const grid = buildMonthlyCalendarGrid(2026, 12, sessions, 5, '2026-12-24', restDays);
+    const allDays = grid.weeks.flatMap((w) => w.days);
+
+    const restDate = allDays.find((d) => d.dateKey === '2026-12-22');
+    expect(restDate?.isRestDay).toBe(true);
+    expect(restDate?.status).toBe('rest');
+
+    const missedNonRest = allDays.find((d) => d.dateKey === '2026-12-23');
+    expect(missedNonRest?.isRestDay).toBe(false);
+    expect(missedNonRest?.status).toBe('missed');
+
+    const studiedRestDay = allDays.find((d) => d.dateKey === '2026-12-20');
+    expect(studiedRestDay?.isRestDay).toBe(true);
+    expect(studiedRestDay?.status).toBe('studied');
+
+    const monDay = allDays.find((d) => d.dateKey === '2026-12-21');
+    expect(monDay?.isRestDay).toBe(false);
+    expect(monDay?.intensityLevel).toBe(4);
   });
 
   it('aggregates subject totals by week, month, date, or all time', () => {
@@ -423,5 +482,151 @@ describe('daily, weekly, monthly, and subject aggregations', () => {
     // Gap of 2 days breaks streak
     expect(getStudyStreakDays(streakSessions, '2026-12-26')).toBe(0);
     expect(getStudyStreakDays([], '2026-12-24')).toBe(0);
+  });
+
+  it('preserves study streaks across planned rest days without inflating the count', () => {
+    // 2026-12-18 Fri, 2026-12-19 Sat (rest), 2026-12-20 Sun (rest), 2026-12-21 Mon
+    const weekendRest: RestDaysConfig = { weekdays: [5, 6], dates: [], excludedDates: [] };
+    const sessions = [
+      makeSession({ id: 'fri', subjectId: 's', subjectName: 'S', dateKey: '2026-12-18' }),
+      makeSession({ id: 'mon', subjectId: 's', subjectName: 'S', dateKey: '2026-12-21' }),
+    ];
+    expect(getStudyStreakDays(sessions, '2026-12-21', weekendRest)).toBe(2);
+
+    // Studied on a rest day counts as +1
+    const withSatStudy = [
+      ...sessions,
+      makeSession({ id: 'sat', subjectId: 's', subjectName: 'S', dateKey: '2026-12-19' }),
+    ];
+    expect(getStudyStreakDays(withSatStudy, '2026-12-21', weekendRest)).toBe(3);
+
+    // Today (Mon) unstudied, Sat & Sun rest, Fri studied -> streak stays 1
+    expect(
+      getStudyStreakDays(
+        [makeSession({ id: 'fri2', subjectId: 's', subjectName: 'S', dateKey: '2026-12-18' })],
+        '2026-12-21',
+        weekendRest,
+      ),
+    ).toBe(1);
+
+    // Missed non-rest day breaks streak even when adjacent days are rest
+    const withGap = [
+      makeSession({ id: 'thu', subjectId: 's', subjectName: 'S', dateKey: '2026-12-17' }),
+      makeSession({ id: 'mon2', subjectId: 's', subjectName: 'S', dateKey: '2026-12-21' }),
+    ];
+    expect(getStudyStreakDays(withGap, '2026-12-21', weekendRest)).toBe(1);
+
+    // All 7 weekdays configured as rest terminates cleanly
+    const allRest: RestDaysConfig = {
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      dates: [],
+      excludedDates: [],
+    };
+    expect(getStudyStreakDays([], '2026-12-24', allRest)).toBe(0);
+    expect(getStudyStreakDays(sessions, '2026-12-24', allRest)).toBe(2);
+  });
+});
+
+describe('rest day configuration helpers', () => {
+  it('validates Monday-first weekday indices and computes weekday from date key', () => {
+    expect(isWeekdayIndex(0)).toBe(true);
+    expect(isWeekdayIndex(6)).toBe(true);
+    expect(isWeekdayIndex(-1)).toBe(false);
+    expect(isWeekdayIndex(7)).toBe(false);
+    expect(isWeekdayIndex(1.5)).toBe(false);
+    expect(isWeekdayIndex('0')).toBe(false);
+
+    expect(getWeekdayIndex('2026-12-21')).toBe(0); // Monday
+    expect(getWeekdayIndex('2026-12-22')).toBe(1); // Tuesday
+    expect(getWeekdayIndex('2026-12-23')).toBe(2); // Wednesday
+    expect(getWeekdayIndex('2026-12-24')).toBe(3); // Thursday
+    expect(getWeekdayIndex('2026-12-25')).toBe(4); // Friday
+    expect(getWeekdayIndex('2026-12-26')).toBe(5); // Saturday
+    expect(getWeekdayIndex('2026-12-27')).toBe(6); // Sunday
+    expect(getWeekdayIndex('invalid')).toBeNull();
+  });
+
+  it('sanitizes, deduplicates, canonicalizes, and caps rest day configs', () => {
+    expect(getDefaultRestDaysConfig()).toEqual({
+      weekdays: [],
+      dates: [],
+      excludedDates: [],
+    });
+    expect(sanitizeRestDaysConfig(null)).toEqual(getDefaultRestDaysConfig());
+    expect(sanitizeRestDaysConfig('bad')).toEqual(getDefaultRestDaysConfig());
+
+    const sanitized = sanitizeRestDaysConfig({
+      weekdays: [6, 5, 6, 99, -1, '0'],
+      dates: [
+        '2026-12-26', // Saturday -> redundant because weekday 5 is rest
+        '2026-12-24',
+        '2026-12-22',
+        '2026-12-22',
+        'invalid',
+      ],
+      excludedDates: [
+        '2026-12-22', // Tuesday -> stale because weekday 1 is not recurring
+        '2026-12-27', // Sunday -> valid override
+        '2026-12-27',
+        '2026-02-30',
+      ],
+    });
+    expect(sanitized).toEqual({
+      weekdays: [5, 6],
+      dates: ['2026-12-22', '2026-12-24'],
+      excludedDates: ['2026-12-27'],
+    });
+
+    const overflowDates = Array.from({ length: MAX_STORED_REST_DATES + 5 }, (_, idx) =>
+      addDaysToDateKey('2020-01-01', idx),
+    );
+    const capped = sanitizeRestDaysConfig({ dates: overflowDates });
+    expect(capped.dates).toHaveLength(MAX_STORED_REST_DATES);
+    expect(capped.dates[0]).toBe(overflowDates[5]);
+    expect(capped.dates[capped.dates.length - 1]).toBe(overflowDates[overflowDates.length - 1]);
+  });
+
+  it('checks and toggles recurring weekdays and specific date overrides purely', () => {
+    const initial = getDefaultRestDaysConfig();
+    expect(isRestDay('2026-12-26', undefined)).toBe(false);
+    expect(isRestDay('2026-12-26', initial)).toBe(false);
+
+    // Toggle Saturday (5) on
+    const withSat = toggleRestWeekday(initial, 5);
+    expect(initial.weekdays).toEqual([]); // pure
+    expect(withSat).toEqual({ weekdays: [5], dates: [], excludedDates: [] });
+    expect(isRestDay('2026-12-26', withSat)).toBe(true);
+
+    // Override a specific Saturday off via excludedDates
+    const satExcluded = toggleRestDate(withSat, '2026-12-26');
+    expect(satExcluded).toEqual({ weekdays: [5], dates: [], excludedDates: ['2026-12-26'] });
+    expect(isRestDay('2026-12-26', satExcluded)).toBe(false);
+    expect(isRestDay('2026-12-19', satExcluded)).toBe(true);
+
+    // Toggle the same Saturday back on removes excludedDates entry
+    const satRestored = toggleRestDate(satExcluded, '2026-12-26');
+    expect(satRestored).toEqual({ weekdays: [5], dates: [], excludedDates: [] });
+
+    // Add a non-recurring specific date (Thursday 2026-12-24)
+    const withSpecific = toggleRestDate(satExcluded, '2026-12-24');
+    expect(withSpecific.dates).toEqual(['2026-12-24']);
+    expect(isRestDay('2026-12-24', withSpecific)).toBe(true);
+
+    // Enabling Thursday (3) canonicalizes redundant date 2026-12-24
+    const withThu = toggleRestWeekday(withSpecific, 3);
+    expect(withThu.weekdays).toEqual([3, 5]);
+    expect(withThu.dates).toEqual([]);
+
+    // Disabling Saturday (5) cleans up excludedDates on Saturday
+    const withoutSat = toggleRestWeekday(withThu, 5);
+    expect(withoutSat).toEqual({ weekdays: [3], dates: [], excludedDates: [] });
+
+    // Invalid date key is ignored
+    expect(toggleRestDate(withoutSat, 'bad-date')).toBe(withoutSat);
+
+    // Toggling off a specific non-recurring date removes it from dates
+    const customOnly = toggleRestDate(initial, '2026-12-22');
+    expect(customOnly.dates).toEqual(['2026-12-22']);
+    expect(toggleRestDate(customOnly, '2026-12-22')).toEqual(initial);
   });
 });
