@@ -669,6 +669,7 @@ export function buildMonthlyCalendarGrid(
       const totalSeconds = daySummary?.totalSeconds ?? 0;
       const sessionsCount = daySummary?.sessionsCount ?? 0;
       const restDay = isRestDay(dateKey, restDays);
+      const isIndividualRestDay = restDays.dates.includes(dateKey);
 
       if (inCurrentMonth && totalSeconds > 0) {
         monthTotalSeconds += totalSeconds;
@@ -682,6 +683,7 @@ export function buildMonthlyCalendarGrid(
         inCurrentMonth,
         isToday: dateKey === todayDateKey,
         isRestDay: restDay,
+        isIndividualRestDay,
         totalSeconds,
         sessionsCount,
         intensityLevel: getIntensityLevel(totalSeconds, dailyTargetSeconds),

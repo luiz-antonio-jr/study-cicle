@@ -2600,11 +2600,21 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
 
     // 1. Select recurring Tuesday 2025-12-30 -> pin button is visible; click it to promote to individual
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-rest-kind',
+      ),
+    ).toBe('recurring');
     getRequiredElement<HTMLButtonElement>('.calendar-day-btn[data-date-key="2025-12-30"]').click();
     const pinBtn = getRequiredElement<HTMLButtonElement>('#btn-evo-pin-rest-day');
     expect(pinBtn.classList.contains('hidden')).toBe(false);
     pinBtn.click();
     expect(pinBtn.classList.contains('hidden')).toBe(true);
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-rest-kind',
+      ),
+    ).toBe('individual');
     expect(getRequiredElement('#evo-selected-day-rest-hint').textContent).toBe(
       'Folga individual (prioritária sobre a semanal)',
     );

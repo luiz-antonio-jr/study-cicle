@@ -171,6 +171,7 @@ export interface CalendarDayCell {
   inCurrentMonth: boolean;
   isToday: boolean;
   isRestDay: boolean;
+  isIndividualRestDay: boolean;
   totalSeconds: number;
   sessionsCount: number;
   intensityLevel: 0 | 1 | 2 | 3 | 4;

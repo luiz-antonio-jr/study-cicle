@@ -203,6 +203,7 @@ export function renderEvolutionStep(
       btn.setAttribute('data-day-status', day.status);
       if (day.isRestDay) {
         btn.setAttribute('data-rest-day', 'true');
+        btn.setAttribute('data-rest-kind', day.isIndividualRestDay ? 'individual' : 'recurring');
       }
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 

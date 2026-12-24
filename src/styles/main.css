@@ -2468,6 +2468,10 @@ body.is-reordering-subjects * {
   color: var(--cal-rest-text);
 }
 
+.calendar-day-btn[data-day-status="rest"][data-rest-kind="individual"] {
+  border: 1.5px dashed var(--cal-rest-accent);
+}
+
 .calendar-day-btn[data-day-status="studied"] {
   border-color: var(--cal-studied-border);
   color: var(--cal-studied-text);
@@ -2688,6 +2692,11 @@ body.is-reordering-subjects * {
 .calendar-legend-swatch.is-rest {
   background: var(--cal-rest-bg);
   border-color: var(--cal-rest-border);
+}
+
+.calendar-legend-swatch.is-rest-individual {
+  background: var(--cal-rest-bg);
+  border: 1.5px dashed var(--cal-rest-accent);
 }
 
 .calendar-legend-swatch.is-missed {
@@ -3952,6 +3961,11 @@ body.is-reordering-subjects * {
   .kpi-card--streak[data-streak-status="rest-day"],
   .kpi-card--streak[data-streak-status="at-risk"] {
     border-width: 2px;
+  }
+
+  .calendar-day-btn[data-day-status="rest"][data-rest-kind="individual"] {
+    border-width: 2px;
+    border-style: dashed;
   }
 
   .rest-weekday-btn:focus-visible {

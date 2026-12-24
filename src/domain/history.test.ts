@@ -420,18 +420,22 @@ describe('daily, weekly, monthly, and subject aggregations', () => {
 
     const restDate = allDays.find((d) => d.dateKey === '2026-12-22');
     expect(restDate?.isRestDay).toBe(true);
+    expect(restDate?.isIndividualRestDay).toBe(true);
     expect(restDate?.status).toBe('rest');
 
     const missedNonRest = allDays.find((d) => d.dateKey === '2026-12-23');
     expect(missedNonRest?.isRestDay).toBe(false);
+    expect(missedNonRest?.isIndividualRestDay).toBe(false);
     expect(missedNonRest?.status).toBe('missed');
 
     const studiedRestDay = allDays.find((d) => d.dateKey === '2026-12-20');
     expect(studiedRestDay?.isRestDay).toBe(true);
+    expect(studiedRestDay?.isIndividualRestDay).toBe(false);
     expect(studiedRestDay?.status).toBe('studied');
 
     const monDay = allDays.find((d) => d.dateKey === '2026-12-21');
     expect(monDay?.isRestDay).toBe(false);
+    expect(monDay?.isIndividualRestDay).toBe(false);
     expect(monDay?.intensityLevel).toBe(4);
   });
 
