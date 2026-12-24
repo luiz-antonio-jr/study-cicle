@@ -3299,6 +3299,53 @@ body.is-reordering-subjects * {
   color: var(--pomo-muted);
 }
 
+.pomo-shortcuts-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--pomo-muted);
+  line-height: 1.5;
+}
+
+.pomo-shortcuts-hint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--pomo-text);
+  background: var(--pomo-surface);
+  border: 1px solid var(--pomo-border);
+  border-radius: 5px;
+  vertical-align: baseline;
+}
+
+.app-footer {
+  margin-top: 24px;
+  padding-top: 12px;
+  text-align: center;
+}
+
+.app-shortcuts-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.app-shortcuts-hint kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  vertical-align: baseline;
+}
+
 /* Cycle Config Modal */
 .cycle-config-dialog {
   width: 100%;

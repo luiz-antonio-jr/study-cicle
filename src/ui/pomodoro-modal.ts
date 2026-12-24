@@ -30,6 +30,11 @@ import {
   restoreChecklistFocus,
 } from './checklist';
 import type { AppElements } from './dom';
+import {
+  isPomodoroResetConfirmationNeeded,
+  shouldHandlePomodoroResetShortcut,
+  shouldHandlePomodoroSpaceShortcut,
+} from './keyboard-shortcuts';
 
 const RING_RADIUS = 104;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -60,6 +65,8 @@ export interface PomodoroModalDeps {
 
 export interface PomodoroModalController {
   open(subjectId: string): void;
+  isOpen(): boolean;
+  toggleFromExternal(): void;
   bindEvents(signal: AbortSignal): void;
   init(): void;
   destroy(): void;
@@ -454,6 +461,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
 
     el.pomoCompleteBanner.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmBar.classList.add('hidden');
     el.pomoSettingsPanel.classList.add('hidden');
     el.btnPomoSettings.setAttribute('aria-expanded', 'false');
 
@@ -463,9 +471,14 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     syncConfigInputs();
     renderPomodoroState(timer.getState());
 
+    el.appShell.setAttribute('inert', '');
     el.pomoModal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     el.btnPomoToggle.focus();
+  }
+
+  function isOpen(): boolean {
+    return !el.pomoModal.classList.contains('hidden');
   }
 
   function finalizeClose(): void {
@@ -478,7 +491,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.pomoChecklistContainer.textContent = '';
     el.pomoModal.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmBar.classList.add('hidden');
     el.pomoCompleteBanner.classList.add('hidden');
+    el.appShell.removeAttribute('inert');
     document.body.style.overflow = '';
     document.title = BASE_TITLE;
     if (lastFocusedElement instanceof HTMLElement) {
@@ -494,11 +509,87 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     pomodoro.pause();
     const snap = pomodoro.getState();
     if (snap.unsavedFocusSeconds > 0) {
+      el.pomoResetConfirmBar.classList.add('hidden');
       el.pomoUnsavedText.textContent = `Você tem ${formatClock(snap.unsavedFocusSeconds)} de foco não salvos.`;
       el.pomoUnsavedBar.classList.remove('hidden');
+      el.btnUnsavedSave.focus();
       return;
     }
     finalizeClose();
+  }
+
+  function toggleTimer(): void {
+    if (!pomodoro) {
+      return;
+    }
+    const snap = pomodoro.getState();
+    if (
+      snap.mode === 'focus' &&
+      !snap.isRunning &&
+      !snap.isOvertime &&
+      isActiveSubjectCompleted()
+    ) {
+      return;
+    }
+    if (!snap.isOvertime) {
+      el.pomoCompleteBanner.classList.add('hidden');
+    }
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmBar.classList.add('hidden');
+    if (snap.isRunning) {
+      pomodoro.pause();
+    } else {
+      if (
+        deps.getState().pomodoroConfig.notificationsEnabled &&
+        notificationService.getPermissionStatus() === 'default'
+      ) {
+        void notificationService.requestPermission().then(syncNotificationsStatus);
+      }
+      pomodoro.start();
+    }
+  }
+
+  function executeReset(): void {
+    if (!pomodoro) {
+      return;
+    }
+    el.pomoCompleteBanner.classList.add('hidden');
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmBar.classList.add('hidden');
+    activeOvertimeSessionId = null;
+    pomodoro.reset({ clearUnsaved: false });
+  }
+
+  function requestReset(): void {
+    if (!pomodoro) {
+      return;
+    }
+    const snap = pomodoro.getState();
+    if (!isPomodoroResetConfirmationNeeded(snap)) {
+      executeReset();
+      return;
+    }
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmText.textContent =
+      snap.unsavedFocusSeconds > 0
+        ? 'Reiniciar o bloco atual? O tempo já focado continua disponível para salvar.'
+        : 'Reiniciar o bloco atual para o tempo inicial?';
+    el.pomoResetConfirmBar.classList.remove('hidden');
+    el.btnConfirmPomoReset.focus();
+  }
+
+  function switchTabMode(mode: PomodoroMode): void {
+    if (!pomodoro) {
+      return;
+    }
+    if (mode !== pomodoro.getState().mode) {
+      flushUnsavedOvertimeFocus();
+      activeOvertimeSessionId = null;
+    }
+    el.pomoCompleteBanner.classList.add('hidden');
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoResetConfirmBar.classList.add('hidden');
+    pomodoro.setMode(mode);
   }
 
   function handleSaveAndExit(): void {
@@ -539,12 +630,56 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     document.addEventListener(
       'keydown',
       (event) => {
-        if (event.defaultPrevented) {
+        if (event.defaultPrevented || !isOpen()) {
           return;
         }
-        if (event.key === 'Escape' && !el.pomoModal.classList.contains('hidden')) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (!el.pomoResetConfirmBar.classList.contains('hidden')) {
+            el.pomoResetConfirmBar.classList.add('hidden');
+            el.btnPomoReset.focus();
+            return;
+          }
+          if (!el.pomoSettingsPanel.classList.contains('hidden')) {
+            el.pomoSettingsPanel.classList.add('hidden');
+            el.btnPomoSettings.setAttribute('aria-expanded', 'false');
+            el.btnPomoSettings.focus();
+            return;
+          }
+          if (!el.pomoUnsavedBar.classList.contains('hidden')) {
+            el.pomoUnsavedBar.classList.add('hidden');
+            el.btnPomoToggle.focus();
+            return;
+          }
           requestClose();
+          return;
         }
+
+        if (
+          shouldHandlePomodoroSpaceShortcut(event, el.btnPomoToggle) &&
+          el.pomoUnsavedBar.classList.contains('hidden') &&
+          el.pomoResetConfirmBar.classList.contains('hidden')
+        ) {
+          event.preventDefault();
+          toggleTimer();
+          return;
+        }
+
+        if (shouldHandlePomodoroResetShortcut(event)) {
+          event.preventDefault();
+          requestReset();
+        }
+      },
+      { signal },
+    );
+
+    el.btnConfirmPomoReset.addEventListener('click', executeReset, { signal });
+
+    el.btnCancelPomoReset.addEventListener(
+      'click',
+      () => {
+        el.pomoResetConfirmBar.classList.add('hidden');
+        el.btnPomoReset.focus();
       },
       { signal },
     );
@@ -664,73 +799,52 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       { signal },
     );
 
-    for (const tab of el.pomoTabs) {
+    const tabList = Array.from(el.pomoTabs);
+    for (const [index, tab] of tabList.entries()) {
       tab.addEventListener(
         'click',
         () => {
           const mode = tab.getAttribute('data-pomo-mode');
-          if (!pomodoro || !isPomodoroMode(mode)) {
+          if (!isPomodoroMode(mode)) {
             return;
           }
-          if (mode !== pomodoro.getState().mode) {
-            flushUnsavedOvertimeFocus();
-            activeOvertimeSessionId = null;
+          switchTabMode(mode);
+        },
+        { signal },
+      );
+
+      tab.addEventListener(
+        'keydown',
+        (event) => {
+          let nextIndex = -1;
+          if (event.key === 'ArrowRight') {
+            nextIndex = (index + 1) % tabList.length;
+          } else if (event.key === 'ArrowLeft') {
+            nextIndex = (index - 1 + tabList.length) % tabList.length;
+          } else if (event.key === 'Home') {
+            nextIndex = 0;
+          } else if (event.key === 'End') {
+            nextIndex = tabList.length - 1;
           }
-          el.pomoCompleteBanner.classList.add('hidden');
-          el.pomoUnsavedBar.classList.add('hidden');
-          pomodoro.setMode(mode);
+          if (nextIndex === -1) {
+            return;
+          }
+          const nextTab = tabList[nextIndex];
+          const nextMode = nextTab?.getAttribute('data-pomo-mode') ?? null;
+          if (!nextTab || !isPomodoroMode(nextMode)) {
+            return;
+          }
+          event.preventDefault();
+          nextTab.focus();
+          switchTabMode(nextMode);
         },
         { signal },
       );
     }
 
-    el.btnPomoToggle.addEventListener(
-      'click',
-      () => {
-        if (!pomodoro) {
-          return;
-        }
-        const snap = pomodoro.getState();
-        if (
-          snap.mode === 'focus' &&
-          !snap.isRunning &&
-          !snap.isOvertime &&
-          isActiveSubjectCompleted()
-        ) {
-          return;
-        }
-        if (!snap.isOvertime) {
-          el.pomoCompleteBanner.classList.add('hidden');
-        }
-        el.pomoUnsavedBar.classList.add('hidden');
-        if (snap.isRunning) {
-          pomodoro.pause();
-        } else {
-          if (
-            deps.getState().pomodoroConfig.notificationsEnabled &&
-            notificationService.getPermissionStatus() === 'default'
-          ) {
-            void notificationService.requestPermission().then(syncNotificationsStatus);
-          }
-          pomodoro.start();
-        }
-      },
-      { signal },
-    );
+    el.btnPomoToggle.addEventListener('click', toggleTimer, { signal });
 
-    el.btnPomoReset.addEventListener(
-      'click',
-      () => {
-        if (!pomodoro) {
-          return;
-        }
-        el.pomoCompleteBanner.classList.add('hidden');
-        el.pomoUnsavedBar.classList.add('hidden');
-        activeOvertimeSessionId = null;
-        pomodoro.reset({ clearUnsaved: false });
-      },
-      { signal },
-    );
+    el.btnPomoReset.addEventListener('click', requestReset, { signal });
 
     el.btnPomoSaveExit.addEventListener('click', handleSaveAndExit, { signal });
 
@@ -763,8 +877,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     pomodoro?.destroy();
     pomodoro = null;
     activeSubjectId = null;
+    el.appShell.removeAttribute('inert');
     document.body.style.overflow = '';
   }
 
-  return { open, bindEvents, init, destroy };
+  return { open, isOpen, toggleFromExternal: toggleTimer, bindEvents, init, destroy };
 }
