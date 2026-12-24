@@ -58,6 +58,7 @@ export interface PomodoroModalDeps {
     status: SessionCompletionStatus;
   }): string | null;
   onAppendStudySession(sessionId: string, additionalSeconds: number): void;
+  onClosed?(): void;
 }
 
 export interface PomodoroModalController {
@@ -510,6 +511,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     if (lastFocusedElement instanceof HTMLElement) {
       lastFocusedElement.focus();
     }
+    deps.onClosed?.();
   }
 
   function requestClose(): void {

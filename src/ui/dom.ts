@@ -45,9 +45,6 @@ export interface AppElements {
   btnGoDashboard: HTMLButtonElement;
 
   // Step 3
-  resetConfirmBar: HTMLElement;
-  btnConfirmReset: HTMLButtonElement;
-  btnCancelReset: HTMLButtonElement;
   btnDashboardEditHours: HTMLButtonElement;
   kpiWeeklyGoal: HTMLElement;
   kpiGoalMeta: HTMLElement;
@@ -68,14 +65,14 @@ export interface AppElements {
   nextSubjectName: HTMLElement;
   nextSubjectMeta: HTMLElement;
   btnNextSubjectStudy: HTMLButtonElement;
+  cycleCompleteBanner: HTMLElement;
+  btnBannerReplan: HTMLButtonElement;
+  btnBannerResetWeek: HTMLButtonElement;
   dashboardSubjectsList: HTMLElement;
   btnEditCycle: HTMLButtonElement;
   btnResetWeek: HTMLButtonElement;
 
   // Step 4: Evolution
-  clearHistoryConfirmBar: HTMLElement;
-  btnConfirmClearHistory: HTMLButtonElement;
-  btnCancelClearHistory: HTMLButtonElement;
   evoKpiToday: HTMLElement;
   evoKpiTodayMeta: HTMLElement;
   evoKpiWeek: HTMLElement;
@@ -111,7 +108,7 @@ export interface AppElements {
   evoSubjectTotals: HTMLElement;
   evoRecentSessions: HTMLElement;
   btnEvoBackDashboard: HTMLButtonElement;
-  btnClearHistory: HTMLButtonElement;
+  btnWipeAllData: HTMLButtonElement;
 
   // Pomodoro Modal
   pomoModal: HTMLElement;
@@ -189,6 +186,28 @@ export interface AppElements {
   btnCancelRestWeekday: HTMLButtonElement;
   btnRestWeekdayAll: HTMLButtonElement;
   btnRestWeekdayFutureOnly: HTMLButtonElement;
+
+  // Reset Week Confirmation Modal
+  resetWeekModal: HTMLElement;
+  btnCloseResetWeek: HTMLButtonElement;
+  btnCancelReset: HTMLButtonElement;
+  btnConfirmReset: HTMLButtonElement;
+
+  // Wipe All Data Confirmation Modal
+  wipeDataModal: HTMLElement;
+  btnCloseWipeData: HTMLButtonElement;
+  btnCancelWipeData: HTMLButtonElement;
+  btnConfirmWipeData: HTMLButtonElement;
+
+  // Cycle Complete Celebration Modal
+  cycleCompleteModal: HTMLElement;
+  btnCloseCycleComplete: HTMLButtonElement;
+  cycleCompleteStudied: HTMLElement;
+  cycleCompleteSubjects: HTMLElement;
+  cycleCompleteStreak: HTMLElement;
+  btnCycleCompleteLater: HTMLButtonElement;
+  btnCycleCompleteReplan: HTMLButtonElement;
+  btnCycleCompleteReset: HTMLButtonElement;
 }
 
 function getById<T extends Element>(root: ParentNode, id: string): T {
@@ -260,9 +279,6 @@ export function queryAppElements(root: Document = document): AppElements {
     btnBackToHours: getById<HTMLButtonElement>(root, 'btn-back-to-hours'),
     btnGoDashboard: getById<HTMLButtonElement>(root, 'btn-go-dashboard'),
 
-    resetConfirmBar: getById<HTMLElement>(root, 'reset-confirm-bar'),
-    btnConfirmReset: getById<HTMLButtonElement>(root, 'btn-confirm-reset'),
-    btnCancelReset: getById<HTMLButtonElement>(root, 'btn-cancel-reset'),
     btnDashboardEditHours: getById<HTMLButtonElement>(root, 'btn-dashboard-edit-hours'),
     kpiWeeklyGoal: getById<HTMLElement>(root, 'kpi-weekly-goal'),
     kpiGoalMeta: getById<HTMLElement>(root, 'kpi-goal-meta'),
@@ -283,13 +299,13 @@ export function queryAppElements(root: Document = document): AppElements {
     nextSubjectName: getById<HTMLElement>(root, 'next-subject-name'),
     nextSubjectMeta: getById<HTMLElement>(root, 'next-subject-meta'),
     btnNextSubjectStudy: getById<HTMLButtonElement>(root, 'btn-next-subject-study'),
+    cycleCompleteBanner: getById<HTMLElement>(root, 'cycle-complete-banner'),
+    btnBannerReplan: getById<HTMLButtonElement>(root, 'btn-banner-replan'),
+    btnBannerResetWeek: getById<HTMLButtonElement>(root, 'btn-banner-reset-week'),
     dashboardSubjectsList: getById<HTMLElement>(root, 'dashboard-subjects-list'),
     btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
     btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),
 
-    clearHistoryConfirmBar: getById<HTMLElement>(root, 'clear-history-confirm-bar'),
-    btnConfirmClearHistory: getById<HTMLButtonElement>(root, 'btn-confirm-clear-history'),
-    btnCancelClearHistory: getById<HTMLButtonElement>(root, 'btn-cancel-clear-history'),
     evoKpiToday: getById<HTMLElement>(root, 'evo-kpi-today'),
     evoKpiTodayMeta: getById<HTMLElement>(root, 'evo-kpi-today-meta'),
     evoKpiWeek: getById<HTMLElement>(root, 'evo-kpi-week'),
@@ -327,7 +343,7 @@ export function queryAppElements(root: Document = document): AppElements {
     evoSubjectTotals: getById<HTMLElement>(root, 'evo-subject-totals'),
     evoRecentSessions: getById<HTMLElement>(root, 'evo-recent-sessions'),
     btnEvoBackDashboard: getById<HTMLButtonElement>(root, 'btn-evo-back-dashboard'),
-    btnClearHistory: getById<HTMLButtonElement>(root, 'btn-clear-history'),
+    btnWipeAllData: getById<HTMLButtonElement>(root, 'btn-wipe-all-data'),
 
     pomoModal: getById<HTMLElement>(root, 'pomodoro-modal'),
     pomoDialog: queryRequired<HTMLElement>(root, '.pomo-dialog'),
@@ -402,5 +418,24 @@ export function queryAppElements(root: Document = document): AppElements {
     btnCancelRestWeekday: getById<HTMLButtonElement>(root, 'btn-cancel-rest-weekday'),
     btnRestWeekdayAll: getById<HTMLButtonElement>(root, 'btn-rest-weekday-all'),
     btnRestWeekdayFutureOnly: getById<HTMLButtonElement>(root, 'btn-rest-weekday-future-only'),
+
+    resetWeekModal: getById<HTMLElement>(root, 'reset-week-modal'),
+    btnCloseResetWeek: getById<HTMLButtonElement>(root, 'btn-close-reset-week'),
+    btnCancelReset: getById<HTMLButtonElement>(root, 'btn-cancel-reset'),
+    btnConfirmReset: getById<HTMLButtonElement>(root, 'btn-confirm-reset'),
+
+    wipeDataModal: getById<HTMLElement>(root, 'wipe-data-modal'),
+    btnCloseWipeData: getById<HTMLButtonElement>(root, 'btn-close-wipe-data'),
+    btnCancelWipeData: getById<HTMLButtonElement>(root, 'btn-cancel-wipe-data'),
+    btnConfirmWipeData: getById<HTMLButtonElement>(root, 'btn-confirm-wipe-data'),
+
+    cycleCompleteModal: getById<HTMLElement>(root, 'cycle-complete-modal'),
+    btnCloseCycleComplete: getById<HTMLButtonElement>(root, 'btn-close-cycle-complete'),
+    cycleCompleteStudied: getById<HTMLElement>(root, 'cycle-complete-studied'),
+    cycleCompleteSubjects: getById<HTMLElement>(root, 'cycle-complete-subjects'),
+    cycleCompleteStreak: getById<HTMLElement>(root, 'cycle-complete-streak'),
+    btnCycleCompleteLater: getById<HTMLButtonElement>(root, 'btn-cycle-complete-later'),
+    btnCycleCompleteReplan: getById<HTMLButtonElement>(root, 'btn-cycle-complete-replan'),
+    btnCycleCompleteReset: getById<HTMLButtonElement>(root, 'btn-cycle-complete-reset'),
   };
 }

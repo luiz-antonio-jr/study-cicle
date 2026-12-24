@@ -22,8 +22,6 @@ export interface DashboardStepCallbacks {
   onEditCycle(): void;
   onOpenCycleConfig(): void;
   onRequestResetWeek(): void;
-  onCancelResetWeek(): void;
-  onConfirmResetWeek(): void;
   onStudySubject(subjectId: string): void;
   onReorderSubject(fromIndex: number, toIndex: number): void;
   onCancelReorder(): void;
@@ -156,6 +154,9 @@ export function renderDashboardStep(
       `Estudar ${suggested.name} (próxima sugerida)`,
     );
   }
+
+  const isAllCompleted = calc.items.length > 0 && calc.completedSubjectsCount === calc.items.length;
+  el.cycleCompleteBanner.classList.toggle('hidden', !isAllCompleted);
 
   el.dashboardSubjectsList.textContent = '';
   const totalItems = calc.items.length;
@@ -385,8 +386,8 @@ export function bindDashboardStepEvents(
   el.btnDashboardCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
   el.btnEditCycle.addEventListener('click', callbacks.onEditCycle, { signal });
   el.btnResetWeek.addEventListener('click', callbacks.onRequestResetWeek, { signal });
-  el.btnCancelReset.addEventListener('click', callbacks.onCancelResetWeek, { signal });
-  el.btnConfirmReset.addEventListener('click', callbacks.onConfirmResetWeek, { signal });
+  el.btnBannerReplan.addEventListener('click', callbacks.onEditCycle, { signal });
+  el.btnBannerResetWeek.addEventListener('click', callbacks.onRequestResetWeek, { signal });
   el.btnNextSubjectStudy.addEventListener(
     'click',
     () => {
