@@ -96,8 +96,8 @@ describe('formatOvertimeClock', () => {
 });
 
 describe('calendar and compact duration formatters', () => {
-  it('exposes Monday-first short weekday labels in pt-BR', () => {
-    expect(WEEKDAY_LABELS_SHORT).toEqual(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+  it('exposes Sunday-first short weekday labels in pt-BR', () => {
+    expect(WEEKDAY_LABELS_SHORT).toEqual(['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
   });
 
   it('formats month/year headings in pt-BR', () => {

@@ -411,7 +411,7 @@ describe('storage', () => {
 
     expect(loadState(malformedStorage).restDays).toEqual({
       weekdays: [6],
-      dates: ['2026-12-24'],
+      dates: ['2026-12-24', '2026-12-27'],
       excludedDates: ['2026-12-20'],
     });
   });

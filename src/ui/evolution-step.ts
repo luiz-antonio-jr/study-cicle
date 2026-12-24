@@ -14,7 +14,7 @@ import {
   getDailyStudyMap,
   getRecentSessions,
   getSessionsForWeek,
-  getStudyStreakDays,
+  getStudyStreakSummary,
   getSubjectHistoryTotals,
   getWeekdayIndex,
   getWeekEndKey,
@@ -27,6 +27,7 @@ import type { AppState, ChartViewMode, Subject, WeekdayIndex } from '../domain/t
 import { createSubjectChartElement } from './charts';
 import type { AppElements } from './dom';
 import { createChevronLeftIcon, createChevronRightIcon } from './icons';
+import { renderStreakKpi } from './streak-kpi';
 
 export type EvolutionScope = 'week' | 'month' | 'all';
 
@@ -48,6 +49,7 @@ export interface EvolutionCallbacks {
   onNextMonth(): void;
   onGoToday(): void;
   onToggleRestWeekday(weekday: WeekdayIndex): void;
+  onPinSelectedRestDay(): void;
   onToggleSelectedRestDay(): void;
   onSelectDay(dateKey: string): void;
   onSelectWeek(weekStartKey: string): void;
@@ -76,10 +78,6 @@ function formatSessionsCount(count: number): string {
 
 function formatActiveDays(count: number): string {
   return count === 1 ? '1 dia ativo' : `${count} dias ativos`;
-}
-
-function formatStreak(days: number): string {
-  return days === 1 ? 'sequência de 1 dia' : `sequência de ${days} dias`;
 }
 
 function resolveSessionMeta(
@@ -122,7 +120,7 @@ export function renderEvolutionStep(
   const todaySummary = dailyMap.get(todayDateKey);
   const todaySeconds = todaySummary?.totalSeconds ?? 0;
   const todaySessionsCount = todaySummary?.sessionsCount ?? 0;
-  const streakDays = getStudyStreakDays(state.studySessions, todayDateKey, state.restDays);
+  const streak = getStudyStreakSummary(state.studySessions, todayDateKey, state.restDays);
   const grid = buildMonthlyCalendarGrid(
     viewState.year,
     viewState.month,
@@ -147,7 +145,17 @@ export function renderEvolutionStep(
   el.evoKpiWeekBar.style.width = `${currentWeekSummary.goalProgressPercent.toFixed(1)}%`;
 
   el.evoKpiMonth.textContent = formatDurationSeconds(grid.monthTotalSeconds);
-  el.evoKpiMonthMeta.textContent = `${formatActiveDays(grid.monthActiveDays)} • ${formatStreak(streakDays)}`;
+  el.evoKpiMonthMeta.textContent = `${formatActiveDays(grid.monthActiveDays)} • ${formatSessionsCount(grid.monthSessionsCount)}`;
+
+  renderStreakKpi(
+    {
+      card: el.evoKpiStreakCard,
+      badge: el.evoKpiStreakBadge,
+      value: el.evoKpiStreakValue,
+      meta: el.evoKpiStreakMeta,
+    },
+    streak,
+  );
 
   // Calendar toolbar
   el.evoCalendarMonthLabel.textContent = formatMonthYear(viewState.year, viewState.month);
@@ -160,7 +168,7 @@ export function renderEvolutionStep(
     btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
   }
 
-  // Calendar grid (8 columns: Seg..Dom + Semana)
+  // Calendar grid (8 columns: Dom..Sáb + Semana)
   el.evoCalendarGrid.textContent = '';
 
   for (const label of WEEKDAY_LABELS_SHORT) {
@@ -195,6 +203,7 @@ export function renderEvolutionStep(
       btn.setAttribute('data-day-status', day.status);
       if (day.isRestDay) {
         btn.setAttribute('data-rest-day', 'true');
+        btn.setAttribute('data-rest-kind', day.isIndividualRestDay ? 'individual' : 'recurring');
       }
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
@@ -421,6 +430,7 @@ export function renderEvolutionStep(
     const selectedDayLabel = formatDateKeyFull(viewState.selectedDateKey);
     const selectedTotalSeconds = selectedDaySummary?.totalSeconds ?? 0;
     const selectedIsRest = isRestDay(viewState.selectedDateKey, state.restDays);
+    const isSpecificRestDate = state.restDays.dates.includes(viewState.selectedDateKey);
     const selectedWeekday = getWeekdayIndex(viewState.selectedDateKey);
     const isRecurringWeekday =
       selectedWeekday !== null && state.restDays.weekdays.includes(selectedWeekday);
@@ -431,6 +441,8 @@ export function renderEvolutionStep(
     el.evoSelectedDayRestBadge.classList.toggle('hidden', !selectedIsRest);
     if (selectedIsRest && selectedTotalSeconds > 0) {
       el.evoSelectedDayRestHint.textContent = 'Estudo extra contabilizado normalmente';
+    } else if (selectedIsRest && isRecurringWeekday && isSpecificRestDate) {
+      el.evoSelectedDayRestHint.textContent = 'Folga individual (prioritária sobre a semanal)';
     } else if (selectedIsRest && isRecurringWeekday) {
       el.evoSelectedDayRestHint.textContent = 'Folga semanal recorrente';
     } else if (selectedIsRest) {
@@ -440,6 +452,13 @@ export function renderEvolutionStep(
     } else {
       el.evoSelectedDayRestHint.textContent = '';
     }
+
+    const canPin = selectedIsRest && isRecurringWeekday && !isSpecificRestDate;
+    el.btnEvoPinRestDay.classList.toggle('hidden', !canPin);
+    el.btnEvoPinRestDay.setAttribute(
+      'aria-label',
+      `Fixar ${selectedDayLabel} como folga individual (mantida mesmo se desativar a folga semanal)`,
+    );
 
     el.btnEvoToggleRestDay.setAttribute('aria-pressed', selectedIsRest ? 'true' : 'false');
     el.btnEvoToggleRestDay.classList.toggle('is-rest', selectedIsRest);
@@ -659,6 +678,7 @@ export function bindEvolutionStepEvents(
   el.btnEvoToday.addEventListener('click', callbacks.onGoToday, { signal });
   el.btnEvoDetailPrev.addEventListener('click', callbacks.onPrevDetail, { signal });
   el.btnEvoDetailNext.addEventListener('click', callbacks.onNextDetail, { signal });
+  el.btnEvoPinRestDay.addEventListener('click', callbacks.onPinSelectedRestDay, { signal });
   el.btnEvoToggleRestDay.addEventListener('click', callbacks.onToggleSelectedRestDay, { signal });
 
   for (const btn of el.evoRestWeekdayButtons) {

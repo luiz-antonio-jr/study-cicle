@@ -134,8 +134,8 @@ export interface DailyStudySummary {
 }
 
 export interface WeeklyStudySummary {
-  weekStartKey: string; // Monday 'YYYY-MM-DD'
-  weekEndKey: string; // Sunday 'YYYY-MM-DD'
+  weekStartKey: string; // Sunday 'YYYY-MM-DD'
+  weekEndKey: string; // Saturday 'YYYY-MM-DD'
   totalSeconds: number;
   sessionsCount: number;
   activeDaysCount: number;
@@ -145,7 +145,19 @@ export interface WeeklyStudySummary {
 
 export type CalendarDayStatus = 'studied' | 'missed' | 'rest' | 'default';
 
+export type StudyStreakStatus = 'active-today' | 'at-risk' | 'rest-day' | 'inactive';
+
+export interface StudyStreakSummary {
+  currentDays: number;
+  longestDays: number;
+  studiedToday: boolean;
+  isTodayRestDay: boolean;
+  status: StudyStreakStatus;
+}
+
 export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0=Mon (Seg) .. 6=Sun (Dom)
+
+export type RestWeekdayChangeScope = 'all' | 'future-only';
 
 export interface RestDaysConfig {
   weekdays: WeekdayIndex[];
@@ -159,6 +171,7 @@ export interface CalendarDayCell {
   inCurrentMonth: boolean;
   isToday: boolean;
   isRestDay: boolean;
+  isIndividualRestDay: boolean;
   totalSeconds: number;
   sessionsCount: number;
   intensityLevel: 0 | 1 | 2 | 3 | 4;
@@ -168,7 +181,7 @@ export interface CalendarDayCell {
 export interface CalendarWeekRow {
   weekStartKey: string;
   weekEndKey: string;
-  days: CalendarDayCell[]; // Always 7 items (Mon..Sun)
+  days: CalendarDayCell[]; // Always 7 items (Sun..Sat)
   summary: WeeklyStudySummary;
 }
 
