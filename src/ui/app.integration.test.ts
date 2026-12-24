@@ -183,15 +183,28 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#kpi-pomodoro-total').textContent).toBe('2 pomodoros concluídos');
     expect(document.querySelectorAll('.distribution-segment').length).toBe(1);
 
-    // Open confirm bar, cancel, then open and confirm reset
+    // Verify updated button labels and open Resetar semana modal: cancel, Escape, then confirm
+    expect(getRequiredElement('#btn-header-reset').textContent).toBe('Resetar semana');
+    expect(getRequiredElement('#btn-reset-week').textContent).toBe('Resetar semana');
+
     getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
-    expect(getRequiredElement('#reset-confirm-bar').classList.contains('hidden')).toBe(false);
+    const resetModal = getRequiredElement('#reset-week-modal');
+    expect(resetModal.classList.contains('hidden')).toBe(false);
+    expect(resetModal.textContent).toContain('O que será zerado');
+    expect(resetModal.textContent).toContain('O que será mantido');
     getRequiredElement<HTMLButtonElement>('#btn-cancel-reset').click();
-    expect(getRequiredElement('#reset-confirm-bar').classList.contains('hidden')).toBe(true);
+    expect(resetModal.classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('1h 00min');
+
+    getRequiredElement<HTMLButtonElement>('#btn-header-reset').click();
+    expect(resetModal.classList.contains('hidden')).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(resetModal.classList.contains('hidden')).toBe(true);
     expect(getRequiredElement('#kpi-studied-time').textContent).toBe('1h 00min');
 
     getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
     getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+    expect(resetModal.classList.contains('hidden')).toBe(true);
     expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
     expect(getRequiredElement('#kpi-pomodoro-total').textContent).toBe('0 pomodoros concluídos');
   });
@@ -1314,27 +1327,43 @@ describe('app integration flows', () => {
     expect(subjectEl.textContent).toBe(xssName);
     expect(subjectEl.querySelector('script')).toBeNull();
 
-    // Clear history confirmation bar: cancel first, then confirm
-    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
-    expect(getRequiredElement('#clear-history-confirm-bar').classList.contains('hidden')).toBe(
-      false,
-    );
-    getRequiredElement<HTMLButtonElement>('#btn-cancel-clear-history').click();
+    // Wipe all data danger modal: cancel, Escape, then confirm complete wipe
+    const wipeBtn = getRequiredElement<HTMLButtonElement>('#btn-wipe-all-data');
+    expect(wipeBtn.textContent).toBe('Apagar todos os dados');
+    expect(wipeBtn.disabled).toBe(false);
+
+    wipeBtn.click();
+    const wipeModal = getRequiredElement('#wipe-data-modal');
+    expect(wipeModal.classList.contains('hidden')).toBe(false);
+    expect(wipeModal.querySelector('.confirm-dialog--danger')).not.toBeNull();
+    expect(wipeModal.textContent).toContain('Apagar todos os seus dados?');
+    expect(wipeModal.textContent).toContain('permanente');
+
+    getRequiredElement<HTMLButtonElement>('#btn-cancel-wipe-data').click();
+    expect(wipeModal.classList.contains('hidden')).toBe(true);
     expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(1);
 
-    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
-    getRequiredElement<HTMLButtonElement>('#btn-confirm-clear-history').click();
-    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(0);
-    expect(getRequiredElement<HTMLButtonElement>('#btn-clear-history').disabled).toBe(true);
-    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('0min');
+    wipeBtn.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(wipeModal.classList.contains('hidden')).toBe(true);
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(1);
 
-    // Theme toggle works in Evolução
+    // Theme toggle works in Evolução before wipe
     getRequiredElement<HTMLButtonElement>('#btn-theme-toggle').click();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
-    // Return to dashboard
-    getRequiredElement<HTMLButtonElement>('#btn-evo-back-dashboard').click();
-    expect(getRequiredElement('#step-dashboard').classList.contains('hidden')).toBe(false);
+    wipeBtn.click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-wipe-data').click();
+    expect(wipeModal.classList.contains('hidden')).toBe(true);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(getRequiredElement('#step-hours').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement<HTMLInputElement>('#weekly-hours-input').value).toBe('20');
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('0min');
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(0);
+    // Return to dashboard is blocked because subjects were wiped
+    expect(getRequiredElement<HTMLButtonElement>('[data-step-nav="dashboard"]').disabled).toBe(
+      true,
+    );
   });
 
   it('defaults day and weekly summary charts to pie, switches to bar, and selects weeks from calendar', () => {
@@ -2776,21 +2805,25 @@ describe('app integration flows', () => {
     );
     expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Matemática');
 
-    // Clearing history preserves restDays config
-    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
-    getRequiredElement<HTMLButtonElement>('#btn-confirm-clear-history').click();
+    // Wiping all data clears sessions, restDays config, subjects, and localStorage
+    const wipeBtn = getRequiredElement<HTMLButtonElement>('#btn-wipe-all-data');
+    expect(wipeBtn.disabled).toBe(false);
+    wipeBtn.click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-wipe-data').click();
 
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) as string) as {
-      studySessions: unknown[];
-      restDays: { weekdays: number[]; dates: string[]; excludedDates: string[] };
-    };
-    expect(parsed.studySessions).toEqual([]);
-    expect(parsed.restDays).toEqual({ weekdays: [3], dates: ['2025-12-30'], excludedDates: [] });
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(getRequiredElement('#step-hours').classList.contains('hidden')).toBe(false);
+    expect(
+      getRequiredElement('#hours-rest-weekdays [data-rest-weekday="3"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('false');
     expect(
       getRequiredElement('.calendar-day-btn[data-date-key="2026-01-01"]').getAttribute(
         'data-day-status',
       ),
-    ).toBe('rest');
+    ).toBe('default');
+    expect(wipeBtn.disabled).toBe(false);
   });
 
   it('triggers Pomodoro notifications on completion and persists notification toggle', async () => {
@@ -3326,5 +3359,175 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#kpi-streak-meta').textContent).toBe(
       'Protegida pela folga • Recorde: 3 dias',
     );
+  });
+
+  it('shows congratulations modal and persistent banner when all subjects complete, deferring until Pomodoro closes', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 1, // 60min total -> 30min each
+        subjects: [
+          {
+            id: 's1',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 1800,
+            completedPomodoros: 1,
+            color: '#4f46e5',
+          },
+          {
+            id: 's2',
+            name: 'História',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 1740, // 29min -> needs 1min
+            completedPomodoros: 1,
+            color: '#0d9488',
+          },
+        ],
+        studySessions: [
+          {
+            id: 'sess-prev',
+            subjectId: 's1',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 1800,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-31',
+            completedAt: '2025-12-31T10:00:00.000Z',
+          },
+        ],
+        restDays: { weekdays: [], dates: [], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const modal = getRequiredElement('#cycle-complete-modal');
+    const banner = getRequiredElement('#cycle-complete-banner');
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(banner.classList.contains('hidden')).toBe(true);
+
+    // Complete last pending subject via Pomodoro with 10s overtime
+    getRequiredElement<HTMLButtonElement>('#btn-next-subject-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(60_000);
+
+    // Banner updates behind modal, but celebration modal MUST wait until Pomodoro closes
+    expect(banner.classList.contains('hidden')).toBe(false);
+    expect(modal.classList.contains('hidden')).toBe(true);
+
+    vi.advanceTimersByTime(10_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action').click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+    expect(modal.classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#cycle-complete-studied').textContent).toBe('1h 00min');
+    expect(getRequiredElement('#cycle-complete-subjects').textContent).toBe('2 / 2');
+    expect(getRequiredElement('#cycle-complete-streak').textContent).toBe('2 dias');
+
+    // Escape / 'Agora não' dismisses modal while keeping banner visible
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(banner.classList.contains('hidden')).toBe(false);
+
+    // Reloading an already-completed cycle does NOT reopen modal, but keeps banner visible
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+    expect(getRequiredElement('#cycle-complete-modal').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#cycle-complete-banner').classList.contains('hidden')).toBe(false);
+
+    // Banner 'Editar / replanejar' navigates to subjects step without losing progress
+    getRequiredElement<HTMLButtonElement>('#btn-banner-replan').click();
+    expect(getRequiredElement('#step-subjects').classList.contains('hidden')).toBe(false);
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('2 / 2 concluídas');
+
+    // Reset week from banner -> modal -> confirm -> hides banner and resets progress (keeps history & streak)
+    getRequiredElement<HTMLButtonElement>('#btn-banner-reset-week').click();
+    expect(getRequiredElement('#reset-week-modal').classList.contains('hidden')).toBe(false);
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+    expect(getRequiredElement('#cycle-complete-banner').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
+    expect(getRequiredElement('#kpi-streak-value').textContent).toBe('2 dias');
+  });
+
+  it('allows resetting week or replanning directly from the cycle complete celebration modal', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 0.5, // 30min
+        subjects: [
+          {
+            id: 's1',
+            name: 'Redação',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 1740, // 29min
+            completedPomodoros: 1,
+            color: '#e11d48',
+          },
+        ],
+        studySessions: [],
+        restDays: { weekdays: [], dates: [], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    // Complete -> close Pomodoro -> click 'Editar / replanejar semana'
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(60_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action').click();
+    expect(getRequiredElement('#cycle-complete-modal').classList.contains('hidden')).toBe(false);
+
+    getRequiredElement<HTMLButtonElement>('#btn-cycle-complete-replan').click();
+    expect(getRequiredElement('#cycle-complete-modal').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#step-subjects').classList.contains('hidden')).toBe(false);
+
+    // Increase hours to 1h -> go dashboard (not completed), then reduce back to 0.5h -> completes again
+    getRequiredElement<HTMLButtonElement>('#btn-change-hours').click();
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '1';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#cycle-complete-banner').classList.contains('hidden')).toBe(true);
+
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '0.5';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#cycle-complete-modal').classList.contains('hidden')).toBe(false);
+
+    // Click 'Resetar semana' directly in celebration modal -> resets progress and hides banner
+    getRequiredElement<HTMLButtonElement>('#btn-cycle-complete-reset').click();
+    expect(getRequiredElement('#cycle-complete-modal').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#cycle-complete-banner').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('0 / 1 concluídas');
   });
 });

@@ -21,6 +21,7 @@ import {
   addDaysToDateKey,
   createStudySession,
   getRestDaysHistoryAnchorDateKey,
+  getStudyStreakSummary,
   getWeekStartKey,
   MAX_STORED_SESSIONS,
   parseDateKey,
@@ -41,7 +42,7 @@ import type {
 } from '../domain/types';
 import type { AlarmService } from '../services/alarm';
 import type { NotificationService } from '../services/notifications';
-import { loadState, saveState } from '../services/storage';
+import { clearState, getDefaultState, loadState, saveState } from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
 import { createTrayService, type TrayService } from '../services/tray';
 import {
@@ -50,6 +51,11 @@ import {
   getNextFocusAfterRemoval,
   restoreChecklistFocus,
 } from './checklist';
+import { createConfirmModalController } from './confirm-modal';
+import {
+  type CycleCompleteSummary,
+  createCycleCompleteModalController,
+} from './cycle-complete-modal';
 import { createCycleConfigModalController } from './cycle-config-modal';
 import { bindDashboardStepEvents, renderDashboardStep } from './dashboard-step';
 import { queryAppElements } from './dom';
@@ -266,6 +272,42 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
   }
 
+  function computeCycleCompletionSummary(): CycleCompleteSummary {
+    const calc = calculateCycle(
+      state.weeklyHours,
+      state.subjects,
+      state.pomodoroConfig.focusMin,
+      state.cycleConfig,
+    );
+    let totalStudiedSeconds = 0;
+    for (const item of calc.items) {
+      totalStudiedSeconds += item.studiedSeconds;
+    }
+    const streak = getStudyStreakSummary(state.studySessions, toLocalDateKey(), state.restDays);
+    return {
+      totalStudiedSeconds,
+      completedSubjectsCount: calc.completedSubjectsCount,
+      totalSubjectsCount: calc.items.length,
+      streakDays: streak.currentDays,
+    };
+  }
+
+  function isCycleFullyCompleted(): boolean {
+    if (state.subjects.length === 0) {
+      return false;
+    }
+    const calc = calculateCycle(
+      state.weeklyHours,
+      state.subjects,
+      state.pomodoroConfig.focusMin,
+      state.cycleConfig,
+    );
+    return calc.items.length > 0 && calc.completedSubjectsCount === calc.items.length;
+  }
+
+  let wasCycleCompleted = isCycleFullyCompleted();
+  let pendingCycleCompleteModal = false;
+
   const pomodoroModal = createPomodoroModalController({
     elements: el,
     getState: () => state,
@@ -277,6 +319,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       if (state.step === 'dashboard') {
         renderDashboard();
       }
+      checkCycleCompletionTransition();
     },
     onConfigChanged: () => {
       if (state.step === 'dashboard') {
@@ -296,6 +339,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       } else if (state.step === 'evolution') {
         renderEvolution();
       }
+      checkCycleCompletionTransition();
       return id;
     },
     onAppendStudySession: (sessionId, additionalSeconds) => {
@@ -305,6 +349,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       } else if (state.step === 'evolution') {
         renderEvolution();
       }
+      checkCycleCompletionTransition();
+    },
+    onClosed: () => {
+      openCycleCompleteModalIfReady();
     },
   });
 
@@ -315,11 +363,13 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       state.cycleConfig = config;
       persist();
       render();
+      checkCycleCompletionTransition();
     },
     onResetDefaults: () => {
       state.cycleConfig = getDefaultCycleConfig();
       persist();
       render();
+      checkCycleCompletionTransition();
     },
   });
 
@@ -352,6 +402,122 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       } else if (state.step === 'evolution') {
         renderEvolution();
       }
+    },
+  });
+
+  function resetCurrentWeek(): void {
+    for (const subject of state.subjects) {
+      subject.studiedSeconds = 0;
+      subject.completedPomodoros = 0;
+    }
+    wasCycleCompleted = false;
+    pendingCycleCompleteModal = false;
+    persist();
+    renderDashboard();
+  }
+
+  const resetWeekModal = createConfirmModalController({
+    elements: {
+      appShell: el.appShell,
+      modal: el.resetWeekModal,
+      btnClose: el.btnCloseResetWeek,
+      btnCancel: el.btnCancelReset,
+      btnConfirm: el.btnConfirmReset,
+    },
+    onConfirm: resetCurrentWeek,
+  });
+
+  const cycleCompleteModal = createCycleCompleteModalController({
+    elements: el,
+    onResetWeek: resetCurrentWeek,
+    onReplanWeek: () => setStep('subjects'),
+  });
+
+  function openCycleCompleteModalIfReady(): void {
+    if (!pendingCycleCompleteModal || state.step !== 'dashboard' || !isCycleFullyCompleted()) {
+      return;
+    }
+    if (
+      pomodoroModal.isOpen() ||
+      cycleConfigModal.isOpen() ||
+      restWeekdayModal.isOpen() ||
+      resetWeekModal.isOpen() ||
+      wipeDataModal.isOpen() ||
+      cycleCompleteModal.isOpen()
+    ) {
+      return;
+    }
+    pendingCycleCompleteModal = false;
+    cycleCompleteModal.open(computeCycleCompletionSummary());
+  }
+
+  function checkCycleCompletionTransition(): void {
+    const nowCompleted = isCycleFullyCompleted();
+    if (nowCompleted && !wasCycleCompleted) {
+      wasCycleCompleted = true;
+      pendingCycleCompleteModal = true;
+      openCycleCompleteModalIfReady();
+    } else if (!nowCompleted) {
+      wasCycleCompleted = false;
+      pendingCycleCompleteModal = false;
+    }
+  }
+
+  function openResetWeekModalWithGuard(triggerEl?: Element | null): void {
+    if (cycleCompleteModal.isOpen()) {
+      cycleCompleteModal.close();
+    }
+    resetWeekModal.open(triggerEl);
+  }
+
+  const wipeDataModal = createConfirmModalController({
+    elements: {
+      appShell: el.appShell,
+      modal: el.wipeDataModal,
+      btnClose: el.btnCloseWipeData,
+      btnCancel: el.btnCancelWipeData,
+      btnConfirm: el.btnConfirmWipeData,
+    },
+    onConfirm: () => {
+      const defaults = getDefaultState();
+      state.step = defaults.step;
+      state.weeklyHours = defaults.weeklyHours;
+      state.subjects = defaults.subjects;
+      state.studySessions = defaults.studySessions;
+      state.restDays = defaults.restDays;
+      state.theme = defaults.theme;
+      state.minimizeToTray = defaults.minimizeToTray;
+      state.pomodoroConfig = defaults.pomodoroConfig;
+      state.cycleConfig = defaults.cycleConfig;
+
+      selectedAddDifficulty = 'medium';
+      selectedAddWeight = DEFAULT_WEIGHT;
+      selectedAddColor = pickNextColor(state.subjects);
+      openColorPickerSubjectId = null;
+      openDashboardChecklists.clear();
+      editingDashboardChecklistItem = null;
+      wasCycleCompleted = false;
+      pendingCycleCompleteModal = false;
+
+      const today = new Date();
+      const todayKey = toLocalDateKey(today);
+      evolutionViewState.year = today.getFullYear();
+      evolutionViewState.month = today.getMonth() + 1;
+      evolutionViewState.detailMode = 'day';
+      evolutionViewState.selectedDateKey = todayKey;
+      evolutionViewState.selectedWeekStartKey = getWeekStartKey(todayKey);
+      evolutionViewState.scope = 'week';
+      evolutionViewState.dayChartMode = 'pie';
+      evolutionViewState.periodChartMode = 'pie';
+
+      clearState();
+      applyTheme();
+      syncTrayPreferenceUi();
+      if (trayService.isAvailable()) {
+        void trayService.setMinimizeToTray(state.minimizeToTray);
+      }
+      renderEvolution();
+      render();
     },
   });
 
@@ -600,8 +766,6 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
     state.step = resolvedStep;
     openColorPickerSubjectId = null;
-    el.resetConfirmBar.classList.add('hidden');
-    el.clearHistoryConfirmBar.classList.add('hidden');
     if (resolvedStep === 'evolution') {
       const todayKey = toLocalDateKey();
       const parsed = parseDateKey(todayKey);
@@ -613,6 +777,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
     persist();
     render();
+    if (resolvedStep === 'dashboard') {
+      openCycleCompleteModalIfReady();
+    }
   }
 
   function addSubject(
@@ -654,6 +821,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     el.subjectNameInput.focus();
     renderSubjects();
     renderHeader();
+    checkCycleCompletionTransition();
   }
 
   function updateSubjectDifficulty(subjectId: string, difficulty: DifficultyKey): void {
@@ -664,6 +832,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     subject.difficulty = difficulty;
     persist();
     renderSubjects();
+    checkCycleCompletionTransition();
   }
 
   function updateSubjectWeight(subjectId: string, weight: number): void {
@@ -674,6 +843,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     subject.weight = sanitizeWeight(weight);
     persist();
     renderSubjects();
+    checkCycleCompletionTransition();
   }
 
   function removeSubject(subjectId: string): void {
@@ -689,13 +859,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     persist();
     renderSubjects();
     renderHeader();
-  }
-
-  function showResetConfirmBar(): void {
-    el.resetConfirmBar.classList.remove('hidden');
-    if (typeof el.resetConfirmBar.scrollIntoView === 'function') {
-      el.resetConfirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
+    checkCycleCompletionTransition();
   }
 
   // Bind global header events
@@ -719,7 +883,11 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   el.btnNavDashboard.addEventListener('click', () => setStep('dashboard'), { signal });
   el.btnNavEvolution.addEventListener('click', () => setStep('evolution'), { signal });
   el.btnHeaderEdit.addEventListener('click', () => setStep('subjects'), { signal });
-  el.btnHeaderReset.addEventListener('click', showResetConfirmBar, { signal });
+  el.btnHeaderReset.addEventListener(
+    'click',
+    () => openResetWeekModalWithGuard(el.btnHeaderReset),
+    { signal },
+  );
   el.btnThemeToggle.addEventListener('click', toggleTheme, { signal });
 
   function handleToggleRestWeekday(weekday: WeekdayIndex): void {
@@ -741,6 +909,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     {
       onSubmitHours: (weeklyHours) => {
         state.weeklyHours = weeklyHours;
+        checkCycleCompletionTransition();
         setStep('subjects');
       },
       onToggleRestWeekday: handleToggleRestWeekday,
@@ -788,24 +957,12 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onEditHours: () => setStep('hours'),
     onEditCycle: () => setStep('subjects'),
     onOpenCycleConfig: () => cycleConfigModal.open(el.btnDashboardCycleConfig),
-    onRequestResetWeek: showResetConfirmBar,
+    onRequestResetWeek: () => openResetWeekModalWithGuard(el.btnResetWeek),
     onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
     onReorderSubject: (fromIndex, toIndex) =>
       reorderSubjectByIndex(fromIndex, toIndex, 'dashboard'),
     onCancelReorder: () => {
       announceReorder(el.reorderStatus, 'Reordenação cancelada.');
-    },
-    onCancelResetWeek: () => {
-      el.resetConfirmBar.classList.add('hidden');
-    },
-    onConfirmResetWeek: () => {
-      for (const subject of state.subjects) {
-        subject.studiedSeconds = 0;
-        subject.completedPomodoros = 0;
-      }
-      el.resetConfirmBar.classList.add('hidden');
-      persist();
-      renderDashboard();
     },
   });
 
@@ -903,21 +1060,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       renderEvolution();
     },
     onBackToDashboard: () => setStep('dashboard'),
-    onRequestClearHistory: () => {
-      el.clearHistoryConfirmBar.classList.remove('hidden');
-      if (typeof el.clearHistoryConfirmBar.scrollIntoView === 'function') {
-        el.clearHistoryConfirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    },
-    onCancelClearHistory: () => {
-      el.clearHistoryConfirmBar.classList.add('hidden');
-    },
-    onConfirmClearHistory: () => {
-      state.studySessions = [];
-      el.clearHistoryConfirmBar.classList.add('hidden');
-      persist();
-      renderEvolution();
-    },
+    onRequestWipeAllData: () => wipeDataModal.open(el.btnWipeAllData),
   });
 
   document.addEventListener(
@@ -930,7 +1073,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
         openColorPickerSubjectId !== null &&
         !cycleConfigModal.isOpen() &&
         !pomodoroModal.isOpen() &&
-        !restWeekdayModal.isOpen()
+        !restWeekdayModal.isOpen() &&
+        !resetWeekModal.isOpen() &&
+        !wipeDataModal.isOpen() &&
+        !cycleCompleteModal.isOpen()
       ) {
         openColorPickerSubjectId = null;
         if (state.step === 'subjects') {
@@ -1016,6 +1162,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
 
   cycleConfigModal.bindEvents(signal);
   restWeekdayModal.bindEvents(signal);
+  resetWeekModal.bindEvents(signal);
+  wipeDataModal.bindEvents(signal);
+  cycleCompleteModal.bindEvents(signal);
   pomodoroModal.bindEvents(signal);
 
   applyTheme();
@@ -1031,6 +1180,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       abortController.abort();
       cycleConfigModal.destroy();
       restWeekdayModal.destroy();
+      resetWeekModal.destroy();
+      wipeDataModal.destroy();
+      cycleCompleteModal.destroy();
       pomodoroModal.destroy();
     },
   };

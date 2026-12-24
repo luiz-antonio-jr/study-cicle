@@ -59,9 +59,7 @@ export interface EvolutionCallbacks {
   onChangeDayChartMode(mode: ChartViewMode): void;
   onChangePeriodChartMode(mode: ChartViewMode): void;
   onBackToDashboard(): void;
-  onRequestClearHistory(): void;
-  onCancelClearHistory(): void;
-  onConfirmClearHistory(): void;
+  onRequestWipeAllData(): void;
 }
 
 function isEvolutionScope(value: string | null): value is EvolutionScope {
@@ -657,8 +655,6 @@ export function renderEvolutionStep(
       el.evoRecentSessions.appendChild(itemEl);
     }
   }
-
-  el.btnClearHistory.disabled = state.studySessions.length === 0;
 }
 
 export function bindEvolutionStepEvents(
@@ -734,7 +730,5 @@ export function bindEvolutionStepEvents(
   }
 
   el.btnEvoBackDashboard.addEventListener('click', callbacks.onBackToDashboard, { signal });
-  el.btnClearHistory.addEventListener('click', callbacks.onRequestClearHistory, { signal });
-  el.btnCancelClearHistory.addEventListener('click', callbacks.onCancelClearHistory, { signal });
-  el.btnConfirmClearHistory.addEventListener('click', callbacks.onConfirmClearHistory, { signal });
+  el.btnWipeAllData.addEventListener('click', callbacks.onRequestWipeAllData, { signal });
 }

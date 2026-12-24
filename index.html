@@ -46,7 +46,7 @@
             <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution">Evolução</button>
           </nav>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-header-edit">Editar ciclo</button>
-          <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-header-reset">Zerar semana</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-header-reset">Resetar semana</button>
         </div>
 
         <button type="button" class="theme-toggle-btn hidden" id="btn-tray-toggle" aria-label="Minimizar para a bandeja ao fechar: ativado" aria-pressed="true" title="Minimizar para a bandeja ao fechar">
@@ -267,18 +267,6 @@
           </div>
         </div>
 
-        <!-- Inline reset confirmation -->
-        <div class="inline-alert hidden" id="reset-confirm-bar" role="alert">
-          <div class="inline-alert-text">
-            <strong>Zerar progresso semanal?</strong>
-            <span>O tempo estudado e os pomodoros concluídos do ciclo atual voltarão a zero, mantendo suas matérias, meta semanal e histórico.</span>
-          </div>
-          <div class="inline-alert-actions">
-            <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset">Sim, zerar progresso</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-reset">Cancelar</button>
-          </div>
-        </div>
-
         <!-- KPI cards -->
         <div class="kpi-grid">
           <article class="kpi-card">
@@ -354,13 +342,28 @@
           </button>
         </aside>
 
+        <!-- Cycle complete celebration banner -->
+        <aside class="cycle-complete-banner hidden" id="cycle-complete-banner" aria-label="Ciclo semanal concluído">
+          <div class="cycle-complete-banner-main">
+            <span class="cycle-complete-pill">Ciclo concluído</span>
+            <div class="cycle-complete-banner-text">
+              <strong>Parabéns! Todas as matérias da semana foram concluídas.</strong>
+              <span>Você atingiu 100% da meta semanal. Escolha se quer resetar a semana ou replanejar seu ciclo.</span>
+            </div>
+          </div>
+          <div class="cycle-complete-banner-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-banner-replan">Editar / replanejar</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-banner-reset-week">Resetar semana</button>
+          </div>
+        </aside>
+
         <!-- Subject Cards -->
         <div class="dashboard-subjects-grid" id="dashboard-subjects-list"></div>
 
         <!-- Secondary actions -->
         <div class="dashboard-footer-actions">
           <button type="button" class="btn btn-secondary" id="btn-edit-cycle">Editar matérias / horas</button>
-          <button type="button" class="btn btn-ghost btn-danger-text" id="btn-reset-week">Zerar progresso semanal</button>
+          <button type="button" class="btn btn-ghost btn-danger-text" id="btn-reset-week">Resetar semana</button>
         </div>
       </section>
 
@@ -370,18 +373,6 @@
           <div>
             <h2 id="evolution-heading" class="section-title">Evolução de estudos</h2>
             <p class="section-subtitle">Acompanhe quanto você estudou em cada dia, os totais por semana e o histórico de sessões.</p>
-          </div>
-        </div>
-
-        <!-- Inline clear history confirmation -->
-        <div class="inline-alert hidden" id="clear-history-confirm-bar" role="alert">
-          <div class="inline-alert-text">
-            <strong>Limpar histórico de sessões?</strong>
-            <span>Todos os registros de sessões passadas serão removidos permanentemente. O progresso do ciclo atual e suas matérias serão mantidos.</span>
-          </div>
-          <div class="inline-alert-actions">
-            <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-clear-history">Sim, limpar histórico</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-clear-history">Cancelar</button>
           </div>
         </div>
 
@@ -549,7 +540,7 @@
         <!-- Footer actions -->
         <div class="evolution-footer-actions">
           <button type="button" class="btn btn-secondary" id="btn-evo-back-dashboard">Voltar para o ciclo</button>
-          <button type="button" class="btn btn-ghost btn-danger-text" id="btn-clear-history">Limpar histórico</button>
+          <button type="button" class="btn btn-ghost btn-danger-text" id="btn-wipe-all-data">Apagar todos os dados</button>
         </div>
       </section>
     </main>
@@ -797,6 +788,153 @@
         <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-rest-weekday">Cancelar</button>
         <button type="button" class="btn btn-danger btn-sm" id="btn-rest-weekday-all">Remover de todos os dias</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-rest-weekday-future-only">Manter anteriores</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESET WEEK MODAL -->
+  <div class="modal-backdrop hidden" id="reset-week-modal" role="dialog" aria-modal="true" aria-labelledby="reset-week-modal-title" aria-describedby="reset-week-modal-desc">
+    <div class="confirm-dialog">
+      <div class="cycle-config-header">
+        <div>
+          <h2 id="reset-week-modal-title" class="cycle-config-title">Resetar semana?</h2>
+          <p id="reset-week-modal-desc" class="cycle-config-subtitle">
+            Use esta opção para iniciar uma nova semana do seu ciclo de estudos do zero.
+          </p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-reset-week" aria-label="Fechar janela de resetar semana" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="confirm-reset-grid">
+        <div class="confirm-list-box confirm-list-box--warn">
+          <h3 class="confirm-list-title">O que será zerado</h3>
+          <ul class="confirm-list">
+            <li>Tempo estudado e barras de progresso das matérias no ciclo atual</li>
+            <li>Contagem de pomodoros concluídos nesta semana</li>
+            <li>Status de matérias concluídas (todas voltam a ficar disponíveis para estudo)</li>
+          </ul>
+        </div>
+        <div class="confirm-list-box confirm-list-box--keep">
+          <h3 class="confirm-list-title">O que será mantido</h3>
+          <ul class="confirm-list">
+            <li>Suas matérias, ordem, cores, dificuldades, pesos e checklists</li>
+            <li>Sua meta semanal de horas e seus dias de folga</li>
+            <li>Todo o histórico de sessões, calendário de Evolução e sua sequência</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="confirm-modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-reset">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset">Sim, resetar semana</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIPE ALL DATA MODAL -->
+  <div class="modal-backdrop hidden" id="wipe-data-modal" role="dialog" aria-modal="true" aria-labelledby="wipe-data-modal-title" aria-describedby="wipe-data-modal-desc">
+    <div class="confirm-dialog confirm-dialog--danger">
+      <div class="cycle-config-header confirm-danger-header">
+        <div class="confirm-danger-title-wrap">
+          <span class="confirm-danger-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+          <div>
+            <h2 id="wipe-data-modal-title" class="cycle-config-title confirm-danger-title">Apagar todos os seus dados?</h2>
+            <p id="wipe-data-modal-desc" class="cycle-config-subtitle">
+              Esta ação é permanente e não pode ser desfeita. O aplicativo voltará completamente ao estado inicial.
+            </p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-wipe-data" aria-label="Fechar janela de apagar dados" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="confirm-danger-box" role="alert">
+        <strong class="confirm-danger-box-title">Tudo abaixo será apagado permanentemente:</strong>
+        <ul class="confirm-list">
+          <li>Todas as matérias cadastradas, cores, dificuldades, pesos e checklists</li>
+          <li>Todo o histórico de sessões, calendário de Evolução e gráficos</li>
+          <li>Sua sequência atual e seu recorde de dias seguidos</li>
+          <li>Todos os dias de folga fixos e individuais</li>
+          <li>Meta semanal, multiplicadores personalizados, configurações do Pomodoro e tema</li>
+        </ul>
+      </div>
+
+      <div class="confirm-modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-wipe-data">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-wipe-data">Sim, apagar todos os dados</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CYCLE COMPLETE CELEBRATION MODAL -->
+  <div class="modal-backdrop hidden" id="cycle-complete-modal" role="dialog" aria-modal="true" aria-labelledby="cycle-complete-modal-title" aria-describedby="cycle-complete-modal-desc">
+    <div class="confirm-dialog confirm-dialog--celebration">
+      <div class="cycle-config-header confirm-celebration-header">
+        <div class="confirm-celebration-title-wrap">
+          <span class="confirm-celebration-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
+          </span>
+          <div>
+            <span class="confirm-celebration-eyebrow">Ciclo concluído</span>
+            <h2 id="cycle-complete-modal-title" class="cycle-config-title confirm-celebration-title">Parabéns! Você concluiu todas as matérias!</h2>
+            <p id="cycle-complete-modal-desc" class="cycle-config-subtitle">
+              Você bateu 100% da meta semanal planejada. Como deseja continuar agora?
+            </p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-cycle-complete" aria-label="Fechar janela de parabéns" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="cycle-complete-stats">
+        <div class="cycle-complete-stat">
+          <span class="cycle-complete-stat-label">Tempo estudado</span>
+          <strong id="cycle-complete-studied">0min</strong>
+        </div>
+        <div class="cycle-complete-stat">
+          <span class="cycle-complete-stat-label">Matérias concluídas</span>
+          <strong id="cycle-complete-subjects">0 / 0</strong>
+        </div>
+        <div class="cycle-complete-stat">
+          <span class="cycle-complete-stat-label">Sequência atual</span>
+          <strong id="cycle-complete-streak">0 dias</strong>
+        </div>
+      </div>
+
+      <p class="cycle-complete-note">
+        Resetar a semana zera apenas o progresso do ciclo atual — seu histórico, sequência, folgas e matérias continuam salvos.
+      </p>
+
+      <div class="confirm-modal-footer cycle-complete-footer">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-cycle-complete-later">Agora não</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cycle-complete-replan">Editar / replanejar semana</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-cycle-complete-reset">Resetar semana</button>
       </div>
     </div>
   </div>
