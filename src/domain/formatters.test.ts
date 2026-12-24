@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatClock,
+  formatCompactDuration,
+  formatDateKeyFull,
+  formatDateKeyShort,
   formatDurationSeconds,
   formatMinutes,
+  formatMonthYear,
   formatOvertimeClock,
+  formatTimeFromIso,
+  formatWeekRange,
   pad2,
+  WEEKDAY_LABELS_SHORT,
 } from './formatters';
 
 describe('pad2', () => {
@@ -84,5 +91,41 @@ describe('formatOvertimeClock', () => {
     expect(formatOvertimeClock(65)).toBe('+01:05');
     expect(formatOvertimeClock(-10)).toBe('+00:00');
     expect(formatOvertimeClock(Number.NaN)).toBe('+00:00');
+  });
+});
+
+describe('calendar and compact duration formatters', () => {
+  it('exposes Monday-first short weekday labels in pt-BR', () => {
+    expect(WEEKDAY_LABELS_SHORT).toEqual(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+  });
+
+  it('formats month/year headings in pt-BR', () => {
+    expect(formatMonthYear(2026, 1)).toBe('Janeiro de 2026');
+    expect(formatMonthYear(2026, 12)).toBe('Dezembro de 2026');
+    expect(formatMonthYear(2026, 0)).toBe('2026');
+  });
+
+  it('formats date keys short, full, and as week ranges', () => {
+    expect(formatDateKeyShort('2026-12-24')).toBe('24/12');
+    expect(formatDateKeyShort('bad')).toBe('bad');
+    expect(formatDateKeyFull('2026-12-24')).toBe('24 de dezembro de 2026');
+    expect(formatDateKeyFull('bad')).toBe('bad');
+    expect(formatWeekRange('2026-12-21', '2026-12-27')).toBe('21/12 – 27/12');
+  });
+
+  it('formats ISO timestamps as local HH:MM or --:-- on invalid input', () => {
+    const localDate = new Date(2026, 11, 24, 9, 5, 0);
+    expect(formatTimeFromIso(localDate.toISOString())).toBe('09:05');
+    expect(formatTimeFromIso('not-a-date')).toBe('--:--');
+  });
+
+  it('formats compact durations for calendar cells', () => {
+    expect(formatCompactDuration(0)).toBe('');
+    expect(formatCompactDuration(-30)).toBe('');
+    expect(formatCompactDuration(45)).toBe('45s');
+    expect(formatCompactDuration(1500)).toBe('25m');
+    expect(formatCompactDuration(3600)).toBe('1h');
+    expect(formatCompactDuration(5400)).toBe('1h30');
+    expect(formatCompactDuration(7500)).toBe('2h05');
   });
 });

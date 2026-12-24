@@ -1035,4 +1035,479 @@ describe('app integration flows', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(getRequiredElement('.subject-card .checklist-item-label').textContent).toBe(payload);
   });
+
+  it('records completed+overtime and partial Pomodoro sessions and displays them in Evolução', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Cálculo',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    // Session 1: complete 1min focus + 30s overtime -> merged single session of 90s ('overtime')
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(90_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+
+    // Session 2: partial focus of 20s -> separate 'partial' session
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(20_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      studySessions: Array<{ durationSeconds: number; status: string; dateKey: string }>;
+    };
+    expect(persisted.studySessions).toHaveLength(2);
+    expect(persisted.studySessions[0]?.durationSeconds).toBe(90);
+    expect(persisted.studySessions[0]?.status).toBe('overtime');
+    expect(persisted.studySessions[1]?.durationSeconds).toBe(20);
+    expect(persisted.studySessions[1]?.status).toBe('partial');
+
+    // Navigate to Evolução menu
+    const evoNavBtn = getRequiredElement<HTMLButtonElement>('#btn-nav-evolution');
+    const dashNavBtn = getRequiredElement<HTMLButtonElement>('#btn-nav-dashboard');
+    evoNavBtn.click();
+
+    expect(getRequiredElement('#step-evolution').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#step-dashboard').classList.contains('hidden')).toBe(true);
+    expect(evoNavBtn.getAttribute('aria-current')).toBe('page');
+    expect(dashNavBtn.hasAttribute('aria-current')).toBe(false);
+    expect(getRequiredElement('#btn-header-reset').classList.contains('hidden')).toBe(true);
+
+    // KPIs reflect 110s studied today (1min) and 2 sessions
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('1min');
+    expect(getRequiredElement('#evo-kpi-today-meta').textContent).toBe('2 sessões');
+    expect(getRequiredElement('#evo-kpi-week').textContent).toBe('1min');
+
+    // Calendar shows 8 columns (7 weekday headers + 1 Semana header) and weekly total
+    expect(document.querySelectorAll('.calendar-weekday-header')).toHaveLength(7);
+    expect(document.querySelectorAll('.calendar-week-header')).toHaveLength(1);
+    expect(
+      getRequiredElement('.calendar-day-btn.is-today .calendar-day-duration').textContent,
+    ).toBe('1m');
+    expect(getRequiredElement('.calendar-day-btn.is-today').getAttribute('data-day-status')).toBe(
+      'studied',
+    );
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2026-01-02"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('default');
+    const todayWeekStart = '2025-12-29'; // 2026-01-01 is Thursday
+    const weekCell = getRequiredElement(
+      `.calendar-week-total[data-week-start="${todayWeekStart}"]`,
+    );
+    expect(weekCell.querySelector('.calendar-week-duration')?.textContent).toBe('1min');
+
+    // Day detail and recent sessions list both sessions cleanly without status badges
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Cálculo');
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('1min');
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('20s');
+    expect(document.querySelectorAll('.evo-session-badge')).toHaveLength(0);
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(2);
+  });
+
+  it('navigates calendar months, selects days, and switches subject totals scope in Evolução', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 4,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'hard',
+            weight: 2,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 'hist',
+            name: 'História',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          {
+            id: 'jan-1',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T10:00:00.000Z',
+          },
+          {
+            id: 'dec-1',
+            subjectId: 'hist',
+            subjectName: 'História',
+            subjectColor: '#0d9488',
+            durationSeconds: 7200,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-15',
+            completedAt: '2025-12-15T10:00:00.000Z',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    expect(getRequiredElement('#evo-calendar-month-label').textContent).toBe('Janeiro de 2026');
+    // Default scope is 'week' -> only Matemática from 2026-01-01
+    expect(getRequiredElement('#evo-subject-totals').textContent).toContain('Matemática');
+    expect(getRequiredElement('#evo-subject-totals').textContent).not.toContain('História');
+
+    // Switch scope to 'all' -> both subjects appear
+    getRequiredElement<HTMLButtonElement>('[data-evo-scope="all"]').click();
+    expect(getRequiredElement('#evo-subject-totals').textContent).toContain('História');
+    expect(getRequiredElement('#evo-subject-totals').textContent).toContain('Matemática');
+
+    // Navigate to previous month (Dezembro de 2025) and select 2025-12-15
+    getRequiredElement<HTMLButtonElement>('#btn-evo-prev-month').click();
+    expect(getRequiredElement('#evo-calendar-month-label').textContent).toBe('Dezembro de 2025');
+
+    getRequiredElement<HTMLButtonElement>('[data-evo-scope="month"]').click();
+    expect(getRequiredElement('#evo-subject-totals').textContent).toContain('História');
+    expect(getRequiredElement('#evo-subject-totals').textContent).not.toContain('Matemática');
+
+    const dec15Btn = getRequiredElement<HTMLButtonElement>(
+      '.calendar-day-btn[data-date-key="2025-12-15"]',
+    );
+    dec15Btn.click();
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-15"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('true');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe(
+      '15 de dezembro de 2025',
+    );
+    expect(getRequiredElement('#evo-selected-day-total').textContent).toBe('2h 00min');
+
+    // Click 'Hoje' to return to January 2026
+    getRequiredElement<HTMLButtonElement>('#btn-evo-today').click();
+    expect(getRequiredElement('#evo-calendar-month-label').textContent).toBe('Janeiro de 2026');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
+  });
+
+  it('preserves history on week reset, clears only history on confirm, and renders names safely', () => {
+    const xssName = '<script>alert(1)</script>';
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: xssName,
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 1800,
+            completedPomodoros: 1,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          {
+            id: 'hist-1',
+            subjectId: 's1',
+            subjectName: xssName,
+            subjectColor: '#4f46e5',
+            durationSeconds: 1800,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T09:00:00.000Z',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    // Reset week clears dashboard studied time but keeps history
+    getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
+
+    getRequiredElement<HTMLButtonElement>('#btn-nav-evolution').click();
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(1);
+    const subjectEl = getRequiredElement('#evo-recent-sessions .evo-session-subject');
+    expect(subjectEl.textContent).toBe(xssName);
+    expect(subjectEl.querySelector('script')).toBeNull();
+
+    // Clear history confirmation bar: cancel first, then confirm
+    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
+    expect(getRequiredElement('#clear-history-confirm-bar').classList.contains('hidden')).toBe(
+      false,
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-cancel-clear-history').click();
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(1);
+
+    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-clear-history').click();
+    expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(0);
+    expect(getRequiredElement<HTMLButtonElement>('#btn-clear-history').disabled).toBe(true);
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('0min');
+
+    // Theme toggle works in Evolução
+    getRequiredElement<HTMLButtonElement>('#btn-theme-toggle').click();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    // Return to dashboard
+    getRequiredElement<HTMLButtonElement>('#btn-evo-back-dashboard').click();
+    expect(getRequiredElement('#step-dashboard').classList.contains('hidden')).toBe(false);
+  });
+
+  it('defaults day and weekly summary charts to pie, switches to bar, and selects weeks from calendar', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 6,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'hard',
+            weight: 2,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 'hist',
+            name: 'História',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+          {
+            id: 'phys',
+            name: 'Física',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#d97706',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          // Today (2026-01-01): 2 subjects -> pie has 2 <path> slices
+          {
+            id: 's-jan-1a',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T09:00:00.000Z',
+          },
+          {
+            id: 's-jan-1b',
+            subjectId: 'hist',
+            subjectName: 'História',
+            subjectColor: '#0d9488',
+            durationSeconds: 1800,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T11:00:00.000Z',
+          },
+          // Earlier week (2026-01-12 .. 2026-01-18): 1 subject -> pie has <circle>
+          {
+            id: 's-jan-14',
+            subjectId: 'phys',
+            subjectName: 'Física',
+            subjectColor: '#d97706',
+            durationSeconds: 5400,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-14',
+            completedAt: '2026-01-14T15:00:00.000Z',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    // Day card defaults to Pizza with 2 path slices
+    const dayPieBtn = getRequiredElement<HTMLButtonElement>('[data-day-chart-mode="pie"]');
+    const dayBarBtn = getRequiredElement<HTMLButtonElement>('[data-day-chart-mode="bar"]');
+    expect(dayPieBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      document.querySelectorAll('#evo-selected-day-content svg.evo-pie-svg path.evo-pie-slice'),
+    ).toHaveLength(2);
+
+    // Switch day card to Barras
+    dayBarBtn.click();
+    expect(dayBarBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('#evo-selected-day-content svg.evo-pie-svg')).toBeNull();
+    expect(
+      document.querySelectorAll('#evo-selected-day-content .evo-bar-chart .evo-bar-row'),
+    ).toHaveLength(2);
+
+    // Weekly summary card defaults to Pizza with 2 path slices
+    const periodPieBtn = getRequiredElement<HTMLButtonElement>('[data-period-chart-mode="pie"]');
+    const periodBarBtn = getRequiredElement<HTMLButtonElement>('[data-period-chart-mode="bar"]');
+    expect(periodPieBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(
+      document.querySelectorAll('#evo-subject-totals svg.evo-pie-svg path.evo-pie-slice'),
+    ).toHaveLength(2);
+    expect(getRequiredElement('#evo-period-total').textContent).toBe('1h 30min');
+
+    // Click week cell for 2026-01-12..2026-01-18 -> left card becomes week detail, right card defaults to month
+    const weekBtn = getRequiredElement<HTMLButtonElement>(
+      '.calendar-week-total[data-week-start="2026-01-12"]',
+    );
+    weekBtn.click();
+    expect(
+      getRequiredElement('.calendar-week-total[data-week-start="2026-01-12"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('true');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
+    expect(getRequiredElement('#evo-selected-day-total').textContent).toBe('1h 30min');
+    // Left card preserves user's chosen 'bar' mode until switched back to 'pie'
+    expect(
+      document.querySelectorAll('#evo-selected-day-content .evo-bar-chart .evo-bar-row'),
+    ).toHaveLength(1);
+    getRequiredElement<HTMLButtonElement>('[data-day-chart-mode="pie"]').click();
+    expect(
+      document.querySelectorAll('#evo-selected-day-content svg.evo-pie-svg circle.evo-pie-slice'),
+    ).toHaveLength(1);
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain(
+      'Sessões da semana',
+    );
+
+    // Right card defaults to Mês while keeping Semana option available
+    expect(getRequiredElement('[data-evo-scope="month"]').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    expect(getRequiredElement('[data-evo-scope="week"]').getAttribute('aria-pressed')).toBe(
+      'false',
+    );
+    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Janeiro de 2026');
+    expect(getRequiredElement('#evo-period-total').textContent).toBe('3h 00min');
+    expect(
+      document.querySelectorAll('#evo-subject-totals svg.evo-pie-svg path.evo-pie-slice'),
+    ).toHaveLength(3);
+
+    // Switch right card to Barras
+    periodBarBtn.click();
+    expect(periodBarBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('#evo-subject-totals svg.evo-pie-svg')).toBeNull();
+    expect(
+      document.querySelectorAll('#evo-subject-totals .evo-bar-chart .evo-bar-row'),
+    ).toHaveLength(3);
+
+    // Semana option on right card remains clickable and scopes to selected week
+    getRequiredElement<HTMLButtonElement>('[data-evo-scope="week"]').click();
+    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 12/01 – 18/01');
+    expect(getRequiredElement('#evo-period-total').textContent).toBe('1h 30min');
+
+    // Clicking a day switches left card back to day detail and defaults right card back to Semana
+    getRequiredElement<HTMLButtonElement>('.calendar-day-btn[data-date-key="2026-01-01"]').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Sessões do dia');
+    expect(getRequiredElement('[data-evo-scope="week"]').getAttribute('aria-pressed')).toBe('true');
+    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 29/12 – 04/01');
+
+    // Quick navigation buttons step by 1 day in day mode and 1 week in week mode
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('2 de janeiro de 2026');
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
+
+    getRequiredElement<HTMLButtonElement>(
+      '.calendar-week-total[data-week-start="2026-01-12"]',
+    ).click();
+    expect(getRequiredElement('#btn-evo-detail-prev').getAttribute('aria-label')).toBe(
+      'Semana anterior',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 19/01 – 25/01');
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
+  });
 });

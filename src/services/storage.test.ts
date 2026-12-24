@@ -30,6 +30,7 @@ describe('storage', () => {
       step: 'hours',
       weeklyHours: 20,
       subjects: [],
+      studySessions: [],
       theme: null,
       pomodoroConfig: {
         focusMin: 25,
@@ -179,6 +180,7 @@ describe('storage', () => {
       step: 'subjects',
       weeklyHours: 168,
       subjects: [],
+      studySessions: [],
       theme: 'dark',
       pomodoroConfig: {
         focusMin: 50,
@@ -187,6 +189,56 @@ describe('storage', () => {
         soundEnabled: true,
       },
     });
+  });
+
+  it('defaults studySessions to empty array for legacy v1 state and migrates sessions missing dateKey', () => {
+    const completedAt = new Date(2026, 11, 20, 18, 30, 0).toISOString();
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 12,
+        subjects: [],
+        studySessions: [
+          {
+            id: 'legacy-sess-1',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 1500,
+            completedAt,
+          },
+          { id: 'bad', subjectName: '   ', durationSeconds: 100 },
+        ],
+        theme: 'light',
+        pomodoroConfig: { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, soundEnabled: true },
+      }),
+    });
+
+    const loaded = loadState(storage);
+    expect(loaded.step).toBe('evolution');
+    expect(loaded.studySessions).toEqual([
+      {
+        id: 'legacy-sess-1',
+        subjectId: 'math',
+        subjectName: 'Matemática',
+        subjectColor: '#4f46e5',
+        durationSeconds: 1500,
+        mode: 'focus',
+        status: 'completed',
+        dateKey: '2026-12-20',
+        completedAt,
+      },
+    ]);
+
+    const emptyEvolutionStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 10,
+        subjects: [],
+        studySessions: [],
+      }),
+    });
+    expect(loadState(emptyEvolutionStorage).step).toBe('subjects');
   });
 
   it('saves, loads, and clears valid state cleanly', () => {
@@ -207,6 +259,19 @@ describe('storage', () => {
             { id: 'chk-1', text: 'Assistir aula 1', done: true },
             { id: 'chk-2', text: 'Fazer lista de exercícios', done: false },
           ],
+        },
+      ],
+      studySessions: [
+        {
+          id: 'sess-1',
+          subjectId: 'math',
+          subjectName: 'Matemática',
+          subjectColor: '#4f46e5',
+          durationSeconds: 1800,
+          mode: 'focus' as const,
+          status: 'completed' as const,
+          dateKey: '2026-12-24',
+          completedAt: '2026-12-24T14:00:00.000Z',
         },
       ],
       theme: 'light' as const,

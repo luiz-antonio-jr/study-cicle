@@ -4,6 +4,8 @@ export interface AppElements {
   stepper: HTMLElement;
   stepNavButtons: NodeListOf<HTMLButtonElement>;
   headerActions: HTMLElement;
+  btnNavDashboard: HTMLButtonElement;
+  btnNavEvolution: HTMLButtonElement;
   btnHeaderEdit: HTMLButtonElement;
   btnHeaderReset: HTMLButtonElement;
   btnThemeToggle: HTMLButtonElement;
@@ -51,6 +53,37 @@ export interface AppElements {
   dashboardSubjectsList: HTMLElement;
   btnEditCycle: HTMLButtonElement;
   btnResetWeek: HTMLButtonElement;
+
+  // Step 4: Evolution
+  clearHistoryConfirmBar: HTMLElement;
+  btnConfirmClearHistory: HTMLButtonElement;
+  btnCancelClearHistory: HTMLButtonElement;
+  evoKpiToday: HTMLElement;
+  evoKpiTodayMeta: HTMLElement;
+  evoKpiWeek: HTMLElement;
+  evoKpiWeekPercent: HTMLElement;
+  evoKpiWeekBar: HTMLElement;
+  evoKpiMonth: HTMLElement;
+  evoKpiMonthMeta: HTMLElement;
+  btnEvoPrevMonth: HTMLButtonElement;
+  evoCalendarMonthLabel: HTMLElement;
+  btnEvoNextMonth: HTMLButtonElement;
+  btnEvoToday: HTMLButtonElement;
+  evoCalendarGrid: HTMLElement;
+  evoSelectedDayTitle: HTMLElement;
+  evoSelectedDayTotal: HTMLElement;
+  evoSelectedDayContent: HTMLElement;
+  btnEvoDetailPrev: HTMLButtonElement;
+  btnEvoDetailNext: HTMLButtonElement;
+  evoDayChartButtons: NodeListOf<HTMLButtonElement>;
+  evoPeriodSubtitle: HTMLElement;
+  evoPeriodTotal: HTMLElement;
+  evoScopeButtons: NodeListOf<HTMLButtonElement>;
+  evoPeriodChartButtons: NodeListOf<HTMLButtonElement>;
+  evoSubjectTotals: HTMLElement;
+  evoRecentSessions: HTMLElement;
+  btnEvoBackDashboard: HTMLButtonElement;
+  btnClearHistory: HTMLButtonElement;
 
   // Pomodoro Modal
   pomoModal: HTMLElement;
@@ -118,6 +151,8 @@ export function queryAppElements(root: Document = document): AppElements {
     stepper: getById<HTMLElement>(root, 'stepper'),
     stepNavButtons: root.querySelectorAll<HTMLButtonElement>('[data-step-nav]'),
     headerActions: getById<HTMLElement>(root, 'header-actions'),
+    btnNavDashboard: getById<HTMLButtonElement>(root, 'btn-nav-dashboard'),
+    btnNavEvolution: getById<HTMLButtonElement>(root, 'btn-nav-evolution'),
     btnHeaderEdit: getById<HTMLButtonElement>(root, 'btn-header-edit'),
     btnHeaderReset: getById<HTMLButtonElement>(root, 'btn-header-reset'),
     btnThemeToggle: getById<HTMLButtonElement>(root, 'btn-theme-toggle'),
@@ -129,6 +164,7 @@ export function queryAppElements(root: Document = document): AppElements {
       hours: getById<HTMLElement>(root, 'step-hours'),
       subjects: getById<HTMLElement>(root, 'step-subjects'),
       dashboard: getById<HTMLElement>(root, 'step-dashboard'),
+      evolution: getById<HTMLElement>(root, 'step-evolution'),
     },
 
     hoursForm: getById<HTMLFormElement>(root, 'hours-form'),
@@ -168,6 +204,36 @@ export function queryAppElements(root: Document = document): AppElements {
     dashboardSubjectsList: getById<HTMLElement>(root, 'dashboard-subjects-list'),
     btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
     btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),
+
+    clearHistoryConfirmBar: getById<HTMLElement>(root, 'clear-history-confirm-bar'),
+    btnConfirmClearHistory: getById<HTMLButtonElement>(root, 'btn-confirm-clear-history'),
+    btnCancelClearHistory: getById<HTMLButtonElement>(root, 'btn-cancel-clear-history'),
+    evoKpiToday: getById<HTMLElement>(root, 'evo-kpi-today'),
+    evoKpiTodayMeta: getById<HTMLElement>(root, 'evo-kpi-today-meta'),
+    evoKpiWeek: getById<HTMLElement>(root, 'evo-kpi-week'),
+    evoKpiWeekPercent: getById<HTMLElement>(root, 'evo-kpi-week-percent'),
+    evoKpiWeekBar: getById<HTMLElement>(root, 'evo-kpi-week-bar'),
+    evoKpiMonth: getById<HTMLElement>(root, 'evo-kpi-month'),
+    evoKpiMonthMeta: getById<HTMLElement>(root, 'evo-kpi-month-meta'),
+    btnEvoPrevMonth: getById<HTMLButtonElement>(root, 'btn-evo-prev-month'),
+    evoCalendarMonthLabel: getById<HTMLElement>(root, 'evo-calendar-month-label'),
+    btnEvoNextMonth: getById<HTMLButtonElement>(root, 'btn-evo-next-month'),
+    btnEvoToday: getById<HTMLButtonElement>(root, 'btn-evo-today'),
+    evoCalendarGrid: getById<HTMLElement>(root, 'evo-calendar-grid'),
+    evoSelectedDayTitle: getById<HTMLElement>(root, 'evo-selected-day-title'),
+    evoSelectedDayTotal: getById<HTMLElement>(root, 'evo-selected-day-total'),
+    evoSelectedDayContent: getById<HTMLElement>(root, 'evo-selected-day-content'),
+    btnEvoDetailPrev: getById<HTMLButtonElement>(root, 'btn-evo-detail-prev'),
+    btnEvoDetailNext: getById<HTMLButtonElement>(root, 'btn-evo-detail-next'),
+    evoDayChartButtons: root.querySelectorAll<HTMLButtonElement>('[data-day-chart-mode]'),
+    evoPeriodSubtitle: getById<HTMLElement>(root, 'evo-period-subtitle'),
+    evoPeriodTotal: getById<HTMLElement>(root, 'evo-period-total'),
+    evoScopeButtons: root.querySelectorAll<HTMLButtonElement>('[data-evo-scope]'),
+    evoPeriodChartButtons: root.querySelectorAll<HTMLButtonElement>('[data-period-chart-mode]'),
+    evoSubjectTotals: getById<HTMLElement>(root, 'evo-subject-totals'),
+    evoRecentSessions: getById<HTMLElement>(root, 'evo-recent-sessions'),
+    btnEvoBackDashboard: getById<HTMLButtonElement>(root, 'btn-evo-back-dashboard'),
+    btnClearHistory: getById<HTMLButtonElement>(root, 'btn-clear-history'),
 
     pomoModal: getById<HTMLElement>(root, 'pomodoro-modal'),
     pomoDialog: queryRequired<HTMLElement>(root, '.pomo-dialog'),

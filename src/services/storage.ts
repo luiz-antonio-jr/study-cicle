@@ -1,5 +1,6 @@
 import { sanitizeChecklist } from '../domain/checklist';
 import { getNextColor, isDifficultyKey } from '../domain/cycle';
+import { sanitizeStudySessions } from '../domain/history';
 import type {
   AppState,
   PomodoroConfig,
@@ -14,7 +15,9 @@ export const STORAGE_KEY = 'study-cycle-mvp:v1';
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 function isStepName(value: unknown): value is StepName {
-  return value === 'hours' || value === 'subjects' || value === 'dashboard';
+  return (
+    value === 'hours' || value === 'subjects' || value === 'dashboard' || value === 'evolution'
+  );
 }
 
 function isThemeMode(value: unknown): value is 'light' | 'dark' {
@@ -42,6 +45,7 @@ export function getDefaultState(): AppState {
     step: 'hours',
     weeklyHours: 20,
     subjects: [],
+    studySessions: [],
     theme: null,
     pomodoroConfig: {
       focusMin: 25,
@@ -126,6 +130,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
         subjects.push(sanitized);
       }
     }
+    const studySessions = sanitizeStudySessions(record.studySessions);
 
     let step: StepName = isStepName(record.step)
       ? record.step
@@ -136,6 +141,9 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
     if (step === 'dashboard' && subjects.length === 0) {
       step = 'subjects';
     }
+    if (step === 'evolution' && subjects.length === 0 && studySessions.length === 0) {
+      step = 'subjects';
+    }
 
     const theme: ThemePreference = isThemeMode(record.theme) ? record.theme : null;
 
@@ -143,6 +151,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
       step,
       weeklyHours,
       subjects,
+      studySessions,
       theme,
       pomodoroConfig: sanitizeConfig(record.pomodoroConfig),
     };
