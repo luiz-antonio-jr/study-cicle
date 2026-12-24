@@ -6,12 +6,15 @@ import type {
   DailySubjectBreakdown,
   MonthlyCalendarGrid,
   PomodoroMode,
+  RestDaysConfig,
   SessionCompletionStatus,
   StudySession,
+  WeekdayIndex,
   WeeklyStudySummary,
 } from './types';
 
 export const MAX_STORED_SESSIONS = 2000;
+export const MAX_STORED_REST_DATES = 2000;
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -56,6 +59,147 @@ export function isValidDateKey(value: unknown): value is string {
     return false;
   }
   return parseDateKey(value) !== null;
+}
+
+export function isWeekdayIndex(value: unknown): value is WeekdayIndex {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6;
+}
+
+export function getWeekdayIndex(dateKey: string): WeekdayIndex | null {
+  const parsed = parseDateKey(dateKey);
+  if (!parsed) {
+    return null;
+  }
+  const utc = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+  // Convert Sunday=0..Saturday=6 into Monday=0..Sunday=6
+  return ((utc.getUTCDay() + 6) % 7) as WeekdayIndex;
+}
+
+export function getDefaultRestDaysConfig(): RestDaysConfig {
+  return {
+    weekdays: [],
+    dates: [],
+    excludedDates: [],
+  };
+}
+
+function capSortedDateKeys(keys: string[]): string[] {
+  if (keys.length > MAX_STORED_REST_DATES) {
+    return keys.slice(keys.length - MAX_STORED_REST_DATES);
+  }
+  return keys;
+}
+
+export function sanitizeRestDaysConfig(raw: unknown): RestDaysConfig {
+  if (!raw || typeof raw !== 'object') {
+    return getDefaultRestDaysConfig();
+  }
+  const record = raw as Record<string, unknown>;
+
+  const weekdaySet = new Set<WeekdayIndex>();
+  if (Array.isArray(record.weekdays)) {
+    for (const item of record.weekdays) {
+      if (isWeekdayIndex(item)) {
+        weekdaySet.add(item);
+      }
+    }
+  }
+  const weekdays = [...weekdaySet].sort((a, b) => a - b);
+
+  const dateSet = new Set<string>();
+  if (Array.isArray(record.dates)) {
+    for (const item of record.dates) {
+      if (!isValidDateKey(item)) {
+        continue;
+      }
+      const weekday = getWeekdayIndex(item);
+      if (weekday !== null && !weekdaySet.has(weekday)) {
+        dateSet.add(item);
+      }
+    }
+  }
+  const dates = capSortedDateKeys([...dateSet].sort((a, b) => a.localeCompare(b)));
+
+  const excludedSet = new Set<string>();
+  if (Array.isArray(record.excludedDates)) {
+    for (const item of record.excludedDates) {
+      if (!isValidDateKey(item) || dateSet.has(item)) {
+        continue;
+      }
+      const weekday = getWeekdayIndex(item);
+      if (weekday !== null && weekdaySet.has(weekday)) {
+        excludedSet.add(item);
+      }
+    }
+  }
+  const excludedDates = capSortedDateKeys([...excludedSet].sort((a, b) => a.localeCompare(b)));
+
+  return { weekdays, dates, excludedDates };
+}
+
+export function isRestDay(dateKey: string, restDays?: RestDaysConfig): boolean {
+  if (!restDays) {
+    return false;
+  }
+  if (restDays.dates.includes(dateKey)) {
+    return true;
+  }
+  if (restDays.excludedDates.includes(dateKey)) {
+    return false;
+  }
+  const weekday = getWeekdayIndex(dateKey);
+  return weekday !== null && restDays.weekdays.includes(weekday);
+}
+
+export function toggleRestWeekday(config: RestDaysConfig, weekday: WeekdayIndex): RestDaysConfig {
+  const isEnabled = config.weekdays.includes(weekday);
+  const nextWeekdays = isEnabled
+    ? config.weekdays.filter((day) => day !== weekday)
+    : [...config.weekdays, weekday].sort((a, b) => a - b);
+
+  const nextDates = isEnabled
+    ? [...config.dates]
+    : config.dates.filter((dateKey) => getWeekdayIndex(dateKey) !== weekday);
+
+  const nextExcludedDates = config.excludedDates.filter(
+    (dateKey) => getWeekdayIndex(dateKey) !== weekday,
+  );
+
+  return {
+    weekdays: nextWeekdays,
+    dates: nextDates,
+    excludedDates: nextExcludedDates,
+  };
+}
+
+export function toggleRestDate(config: RestDaysConfig, dateKey: string): RestDaysConfig {
+  if (!isValidDateKey(dateKey)) {
+    return config;
+  }
+  const weekday = getWeekdayIndex(dateKey);
+  const isRecurring = weekday !== null && config.weekdays.includes(weekday);
+  const currentlyRest = isRestDay(dateKey, config);
+
+  let nextDates = config.dates.filter((key) => key !== dateKey);
+  let nextExcludedDates = config.excludedDates.filter((key) => key !== dateKey);
+
+  if (currentlyRest) {
+    if (isRecurring) {
+      nextExcludedDates = capSortedDateKeys(
+        [...new Set([...nextExcludedDates, dateKey])].sort((a, b) => a.localeCompare(b)),
+      );
+    }
+  } else if (!isRecurring) {
+    nextDates = capSortedDateKeys(
+      [...new Set([...nextDates, dateKey])].sort((a, b) => a.localeCompare(b)),
+    );
+  }
+
+  return {
+    weekdays: [...config.weekdays],
+    dates: nextDates,
+    excludedDates: nextExcludedDates,
+  };
 }
 
 export function toLocalDateKey(date: Date = new Date()): string {
@@ -353,9 +497,13 @@ export function getCalendarDayStatus(
   dateKey: string,
   totalSeconds: number,
   todayDateKey: string,
+  restDay = false,
 ): CalendarDayStatus {
   if (Number.isFinite(totalSeconds) && totalSeconds > 0) {
     return 'studied';
+  }
+  if (restDay) {
+    return 'rest';
   }
   if (dateKey < todayDateKey) {
     return 'missed';
@@ -369,12 +517,15 @@ export function buildMonthlyCalendarGrid(
   sessions: readonly StudySession[],
   weeklyGoalHours: number,
   todayDateKey: string,
+  restDays: RestDaysConfig = getDefaultRestDaysConfig(),
 ): MonthlyCalendarGrid {
   const dailyMap = getDailyStudyMap(sessions);
   const goalHours = Number(weeklyGoalHours);
   const weeklyGoalSeconds =
     Number.isFinite(goalHours) && goalHours > 0 ? Math.round(goalHours * 3600) : 0;
-  const dailyTargetSeconds = weeklyGoalSeconds > 0 ? weeklyGoalSeconds / 7 : 3600;
+  const plannedStudyDaysPerWeek = Math.max(1, 7 - restDays.weekdays.length);
+  const dailyTargetSeconds =
+    weeklyGoalSeconds > 0 ? weeklyGoalSeconds / plannedStudyDaysPerWeek : 3600;
 
   const firstDayKey = `${year}-${pad2(month)}-01`;
   const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -398,6 +549,7 @@ export function buildMonthlyCalendarGrid(
       const daySummary = dailyMap.get(dateKey);
       const totalSeconds = daySummary?.totalSeconds ?? 0;
       const sessionsCount = daySummary?.sessionsCount ?? 0;
+      const restDay = isRestDay(dateKey, restDays);
 
       if (inCurrentMonth && totalSeconds > 0) {
         monthTotalSeconds += totalSeconds;
@@ -410,10 +562,11 @@ export function buildMonthlyCalendarGrid(
         dayOfMonth: parsed?.day ?? 1,
         inCurrentMonth,
         isToday: dateKey === todayDateKey,
+        isRestDay: restDay,
         totalSeconds,
         sessionsCount,
         intensityLevel: getIntensityLevel(totalSeconds, dailyTargetSeconds),
-        status: getCalendarDayStatus(dateKey, totalSeconds, todayDateKey),
+        status: getCalendarDayStatus(dateKey, totalSeconds, todayDateKey, restDay),
       });
     }
 
@@ -528,25 +681,33 @@ export function getSessionsForWeek(
 export function getStudyStreakDays(
   sessions: readonly StudySession[],
   todayDateKey: string,
+  restDays: RestDaysConfig = getDefaultRestDaysConfig(),
 ): number {
   const dailyMap = getDailyStudyMap(sessions);
-  const hasStudy = (key: string): boolean => (dailyMap.get(key)?.totalSeconds ?? 0) > 0;
-
-  let cursor: string;
-  if (hasStudy(todayDateKey)) {
-    cursor = todayDateKey;
-  } else {
-    const yesterday = addDaysToDateKey(todayDateKey, -1);
-    if (!hasStudy(yesterday)) {
-      return 0;
-    }
-    cursor = yesterday;
+  if (dailyMap.size === 0) {
+    return 0;
   }
 
+  let earliestDateKey = todayDateKey;
+  for (const key of dailyMap.keys()) {
+    if (key < earliestDateKey) {
+      earliestDateKey = key;
+    }
+  }
+
+  const hasStudy = (key: string): boolean => (dailyMap.get(key)?.totalSeconds ?? 0) > 0;
+  let cursor = hasStudy(todayDateKey) ? todayDateKey : addDaysToDateKey(todayDateKey, -1);
+
   let streak = 0;
-  while (hasStudy(cursor)) {
-    streak += 1;
-    cursor = addDaysToDateKey(cursor, -1);
+  while (cursor >= earliestDateKey) {
+    if (hasStudy(cursor)) {
+      streak += 1;
+      cursor = addDaysToDateKey(cursor, -1);
+    } else if (isRestDay(cursor, restDays)) {
+      cursor = addDaysToDateKey(cursor, -1);
+    } else {
+      break;
+    }
   }
   return streak;
 }

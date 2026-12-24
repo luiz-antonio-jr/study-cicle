@@ -190,18 +190,20 @@
               </div>
             </div>
 
-            <div class="form-field color-field">
-              <span class="field-label" id="color-group-label">Cor da matéria</span>
-              <div class="color-swatch-grid" role="radiogroup" aria-labelledby="color-group-label" id="add-color-control"></div>
-            </div>
+            <div class="subject-form-footer">
+              <div class="form-field color-field">
+                <span class="field-label" id="color-group-label">Cor da matéria</span>
+                <div class="color-swatch-grid" role="radiogroup" aria-labelledby="color-group-label" id="add-color-control"></div>
+              </div>
 
-            <button type="submit" class="btn btn-primary add-subject-btn" id="btn-add-subject">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-              Adicionar matéria
-            </button>
+              <button type="submit" class="btn btn-primary add-subject-btn" id="btn-add-subject">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Adicionar matéria
+              </button>
+            </div>
           </form>
           <p class="error-text hidden" id="subject-error" role="alert"></p>
 
@@ -387,8 +389,36 @@
             <button type="button" class="btn btn-secondary btn-sm" id="btn-evo-today">Hoje</button>
           </div>
 
+          <div class="calendar-rest-config">
+            <span class="calendar-rest-label" id="evo-rest-weekdays-label">Dias de folga fixos:</span>
+            <div class="rest-weekday-group" id="evo-rest-weekdays" role="group" aria-labelledby="evo-rest-weekdays-label">
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="0" aria-pressed="false" aria-label="Folgar às segundas-feiras">Seg</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="1" aria-pressed="false" aria-label="Folgar às terças-feiras">Ter</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="2" aria-pressed="false" aria-label="Folgar às quartas-feiras">Qua</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="3" aria-pressed="false" aria-label="Folgar às quintas-feiras">Qui</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="4" aria-pressed="false" aria-label="Folgar às sextas-feiras">Sex</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="5" aria-pressed="false" aria-label="Folgar aos sábados">Sáb</button>
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="6" aria-pressed="false" aria-label="Folgar aos domingos">Dom</button>
+            </div>
+          </div>
+
           <div class="calendar-scroll-wrap">
             <div class="calendar-grid" id="evo-calendar-grid" role="group" aria-label="Calendário de estudos com totais semanais"></div>
+          </div>
+
+          <div class="calendar-legend" role="list" aria-label="Legenda do calendário">
+            <span class="calendar-legend-item" role="listitem">
+              <span class="calendar-legend-swatch is-studied" aria-hidden="true"></span>
+              Estudado
+            </span>
+            <span class="calendar-legend-item" role="listitem">
+              <span class="calendar-legend-swatch is-rest" aria-hidden="true"></span>
+              Dia de folga
+            </span>
+            <span class="calendar-legend-item" role="listitem">
+              <span class="calendar-legend-swatch is-missed" aria-hidden="true"></span>
+              Sem estudo
+            </span>
           </div>
         </div>
 
@@ -414,6 +444,13 @@
                 <button type="button" class="evo-scope-btn active" data-day-chart-mode="pie" aria-pressed="true">Pizza</button>
                 <button type="button" class="evo-scope-btn" data-day-chart-mode="bar" aria-pressed="false">Barras</button>
               </div>
+            </div>
+            <div class="evo-day-rest-bar" id="evo-day-rest-bar">
+              <div class="evo-day-rest-status">
+                <span class="evo-rest-badge hidden" id="evo-selected-day-rest-badge">Dia de folga</span>
+                <span class="evo-day-rest-hint" id="evo-selected-day-rest-hint"></span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm evo-rest-toggle-btn" id="btn-evo-toggle-rest-day" aria-pressed="false">Marcar como folga</button>
             </div>
             <div id="evo-selected-day-content" class="evo-selected-day-content"></div>
           </article>

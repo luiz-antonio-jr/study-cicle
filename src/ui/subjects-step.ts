@@ -15,10 +15,10 @@ import {
   renderAddColorPicker,
 } from './color-picker';
 import type { AppElements } from './dom';
-import { createGripVerticalIcon, createSlidersIcon, createTrashIcon } from './icons';
+import { createSlidersIcon, createTrashIcon } from './icons';
 import {
   bindVerticalListDragReorder,
-  createReorderButtons,
+  createDragHandleButton,
   handleReorderKeyboardShortcut,
 } from './subject-reorder';
 
@@ -115,25 +115,13 @@ export function renderSubjectsStep(
       handleReorderKeyboardShortcut(event, item.id, i, totalItems, options.onMoveSubject);
     });
 
-    const reorderControls = document.createElement('div');
-    reorderControls.className = 'subject-reorder-controls';
-
-    const dragHandle = document.createElement('span');
-    dragHandle.className = `subject-drag-handle${totalItems <= 1 ? ' is-disabled' : ''}`;
-    dragHandle.setAttribute('aria-hidden', 'true');
-    dragHandle.title = 'Arrastar para reordenar';
-    dragHandle.appendChild(createGripVerticalIcon());
-
-    const reorderButtons = createReorderButtons({
+    const dragHandle = createDragHandleButton({
       subjectId: item.id,
       subjectName: item.name,
       index: i,
       total: totalItems,
       onMove: options.onMoveSubject,
     });
-
-    reorderControls.appendChild(dragHandle);
-    reorderControls.appendChild(reorderButtons);
 
     const main = document.createElement('div');
     main.className = 'setup-subject-main';
@@ -226,7 +214,7 @@ export function renderSubjectsStep(
       options.onRemoveSubject(item.id);
     });
 
-    li.appendChild(reorderControls);
+    li.appendChild(dragHandle);
     li.appendChild(main);
     li.appendChild(controlsWrap);
     li.appendChild(preview);

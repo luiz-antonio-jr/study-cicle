@@ -1809,7 +1809,7 @@ describe('app integration flows', () => {
     ).toBe('#db2777');
   });
 
-  it('reorders subjects in step 2 with buttons, Alt+Arrows, focus management, persistence, and live announcements', () => {
+  it('reorders subjects in step 2 with drag handle keyboard arrows, Alt+Arrows, focus management, persistence, and live announcements', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -1868,31 +1868,25 @@ describe('app integration flows', () => {
       );
 
     expect(getOrder()).toEqual(['Português', 'Matemática', 'Direito']);
-    expect(
-      getRequiredElement<HTMLButtonElement>(
-        '.setup-subject-row[data-subject-id="s1"] [data-reorder-direction="up"]',
-      ).disabled,
-    ).toBe(true);
-    expect(
-      getRequiredElement<HTMLButtonElement>(
-        '.setup-subject-row[data-subject-id="s3"] [data-reorder-direction="down"]',
-      ).disabled,
-    ).toBe(true);
+    expect(document.querySelectorAll('.reorder-btn, [data-reorder-direction]')).toHaveLength(0);
+    expect(document.querySelectorAll('.subject-drag-handle')).toHaveLength(3);
 
-    // Move Matemática up to position 1 -> Up becomes disabled, focus shifts to Down on s2
-    getRequiredElement<HTMLButtonElement>(
-      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="up"]',
-    ).click();
+    // Move Matemática up to position 1 via ArrowUp on its drag handle button
+    const s2Handle = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-handle-id="s2"]',
+    );
+    s2Handle.focus();
+    s2Handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 
     expect(getOrder()).toEqual(['Matemática', 'Português', 'Direito']);
     expect(getRequiredElement('#reorder-status').textContent).toBe(
       'Matemática movida para a posição 1 de 3.',
     );
 
-    const s2DownBtn = getRequiredElement<HTMLButtonElement>(
-      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+    const movedS2Handle = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-handle-id="s2"]',
     );
-    expect(document.activeElement).toBe(s2DownBtn);
+    expect(document.activeElement).toBe(movedS2Handle);
 
     // Verify order persists across reload
     app.destroy();
@@ -1902,12 +1896,12 @@ describe('app integration flows', () => {
     });
     expect(getOrder()).toEqual(['Matemática', 'Português', 'Direito']);
 
-    // Use Alt+ArrowDown on s2 button to move back to index 1
-    const reloadedS2Down = getRequiredElement<HTMLButtonElement>(
-      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+    // Use Alt+ArrowDown on s2 handle to move back to index 1
+    const reloadedS2Handle = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-handle-id="s2"]',
     );
-    reloadedS2Down.focus();
-    reloadedS2Down.dispatchEvent(
+    reloadedS2Handle.focus();
+    reloadedS2Handle.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
     );
 
@@ -1917,7 +1911,7 @@ describe('app integration flows', () => {
     );
     expect(document.activeElement).toBe(
       getRequiredElement<HTMLButtonElement>(
-        '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+        '.setup-subject-row[data-subject-id="s2"] [data-reorder-handle-id="s2"]',
       ),
     );
 
@@ -1984,11 +1978,15 @@ describe('app integration flows', () => {
 
     expect(getCardOrder()).toEqual(['História', 'Geografia']);
     expect(getLegendOrder()).toEqual(['História (50%)', 'Geografia (50%)']);
+    expect(document.querySelectorAll('.reorder-btn, [data-reorder-direction]')).toHaveLength(0);
+    expect(document.querySelectorAll('.subject-card .subject-drag-handle')).toHaveLength(2);
 
-    // Move História down via button click
-    getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="s1"] [data-reorder-direction="down"]',
-    ).click();
+    // Move História down via ArrowDown on its drag handle button
+    const s1Handle = getRequiredElement<HTMLButtonElement>(
+      '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
+    );
+    s1Handle.focus();
+    s1Handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 
     expect(getCardOrder()).toEqual(['Geografia', 'História']);
     expect(getLegendOrder()).toEqual(['Geografia (50%)', 'História (50%)']);
@@ -1997,13 +1995,13 @@ describe('app integration flows', () => {
     );
     expect(document.activeElement).toBe(
       getRequiredElement<HTMLButtonElement>(
-        '.subject-card[data-subject-id="s1"] [data-reorder-direction="up"]',
+        '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
       ),
     );
 
     // Move História back up via Alt+ArrowUp
     getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="s1"] [data-reorder-direction="up"]',
+      '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
     ).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
 
     expect(getCardOrder()).toEqual(['História', 'Geografia']);
@@ -2155,8 +2153,8 @@ describe('app integration flows', () => {
     );
 
     getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="t2"] [data-reorder-direction="up"]',
-    ).click();
+      '.subject-card[data-subject-id="t2"] [data-reorder-handle-id="t2"]',
+    ).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(getRequiredElement('#next-subject-name').textContent).toBe('Beta');
 
     // All completed -> callout hidden and no card highlighted
@@ -2193,6 +2191,286 @@ describe('app integration flows', () => {
 
     expect(getRequiredElement('#next-subject-callout').classList.contains('hidden')).toBe(true);
     expect(document.querySelectorAll('.subject-card.is-suggested')).toHaveLength(0);
+  });
+
+  it('configures recurring rest weekdays, preserves streaks, and persists across reloads', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          {
+            id: 's-mon',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-29',
+            completedAt: '2025-12-29T10:00:00.000Z',
+          },
+          {
+            id: 's-thu',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T10:00:00.000Z',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    // Before rest days: Tue (2025-12-30) and Wed (2025-12-31) are missed, breaking streak to 1
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 1 dia');
+
+    // Toggle Tue (1) and Wed (2) as recurring rest days
+    const tueBtn = getRequiredElement<HTMLButtonElement>('[data-rest-weekday="1"]');
+    const wedBtn = getRequiredElement<HTMLButtonElement>('[data-rest-weekday="2"]');
+    tueBtn.click();
+    wedBtn.click();
+
+    expect(tueBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(tueBtn.classList.contains('active')).toBe(true);
+    expect(wedBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const tueCell = getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]');
+    expect(tueCell.getAttribute('data-day-status')).toBe('rest');
+    expect(tueCell.querySelector('.calendar-day-duration')?.textContent).toBe('Folga');
+    expect(tueCell.getAttribute('aria-label')).toContain('dia de folga');
+
+    const wedCell = getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]');
+    expect(wedCell.getAttribute('data-day-status')).toBe('rest');
+    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 2 dias');
+
+    // Persisted and restored on reload
+    const raw = localStorage.getItem(STORAGE_KEY);
+    expect(raw).not.toBeNull();
+    const parsed = JSON.parse(raw as string) as {
+      restDays: { weekdays: number[]; dates: string[]; excludedDates: string[] };
+    };
+    expect(parsed.restDays).toEqual({ weekdays: [1, 2], dates: [], excludedDates: [] });
+
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+
+    expect(getRequiredElement('[data-rest-weekday="1"]').getAttribute('aria-pressed')).toBe('true');
+    expect(getRequiredElement('[data-rest-weekday="2"]').getAttribute('aria-pressed')).toBe('true');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 2 dias');
+  });
+
+  it('toggles specific rest dates, excludes recurring occurrences, and hides rest bar in week mode', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        restDays: { weekdays: [2], dates: [], excludedDates: [] }, // Wednesdays recurring
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    // Select a missed non-recurring date (2025-12-30 Tuesday) and mark it as rest
+    getRequiredElement<HTMLButtonElement>('.calendar-day-btn[data-date-key="2025-12-30"]').click();
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-evo-toggle-rest-day');
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(toggleBtn.textContent).toBe('Marcar como folga');
+    expect(getRequiredElement('#evo-selected-day-rest-badge').classList.contains('hidden')).toBe(
+      true,
+    );
+
+    toggleBtn.click();
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(toggleBtn.textContent).toBe('Remover folga deste dia');
+    expect(getRequiredElement('#evo-selected-day-rest-badge').classList.contains('hidden')).toBe(
+      false,
+    );
+    expect(getRequiredElement('.evo-rest-note').textContent).toContain('Dia de folga planejado');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+
+    // Unmark reverts to missed
+    toggleBtn.click();
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+
+    // Select a recurring Wednesday (2025-12-31) and remove rest for only that occurrence
+    getRequiredElement<HTMLButtonElement>('.calendar-day-btn[data-date-key="2025-12-31"]').click();
+    expect(getRequiredElement('#evo-selected-day-rest-hint').textContent).toBe(
+      'Folga semanal recorrente',
+    );
+    toggleBtn.click();
+
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    expect(getRequiredElement('#evo-selected-day-rest-hint').textContent).toBe(
+      'Folga semanal removida nesta data',
+    );
+    // Other Wednesday (2025-12-24) remains rest
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-24"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+
+    // Selecting a week hides the day rest bar
+    getRequiredElement<HTMLButtonElement>(
+      '.calendar-week-total[data-week-start="2025-12-29"]',
+    ).click();
+    expect(getRequiredElement('#evo-day-rest-bar').classList.contains('hidden')).toBe(true);
+  });
+
+  it('keeps studied status with rest indicator on planned rest days and preserves rest config on history clear', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          {
+            id: 's-rest-study',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01', // Thursday (weekday 3)
+            completedAt: '2026-01-01T10:00:00.000Z',
+          },
+        ],
+        restDays: { weekdays: [3], dates: ['2025-12-30'], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const todayCell = getRequiredElement('.calendar-day-btn[data-date-key="2026-01-01"]');
+    expect(todayCell.getAttribute('data-day-status')).toBe('studied');
+    expect(todayCell.getAttribute('data-rest-day')).toBe('true');
+    expect(todayCell.querySelector('.calendar-day-rest-dot')).not.toBeNull();
+    expect(todayCell.querySelector('.calendar-day-duration')?.textContent).toBe('1h');
+    expect(todayCell.getAttribute('aria-label')).toContain('(dia de folga)');
+
+    // Selected day panel shows badge, extra study hint, and session content
+    expect(getRequiredElement('#evo-selected-day-rest-badge').classList.contains('hidden')).toBe(
+      false,
+    );
+    expect(getRequiredElement('#evo-selected-day-rest-hint').textContent).toBe(
+      'Estudo extra contabilizado normalmente',
+    );
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Matemática');
+
+    // Clearing history preserves restDays config
+    getRequiredElement<HTMLButtonElement>('#btn-clear-history').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-clear-history').click();
+
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) as string) as {
+      studySessions: unknown[];
+      restDays: { weekdays: number[]; dates: string[]; excludedDates: string[] };
+    };
+    expect(parsed.studySessions).toEqual([]);
+    expect(parsed.restDays).toEqual({ weekdays: [3], dates: ['2025-12-30'], excludedDates: [] });
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2026-01-01"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
   });
 
   it('triggers Pomodoro notifications on completion and persists notification toggle', async () => {

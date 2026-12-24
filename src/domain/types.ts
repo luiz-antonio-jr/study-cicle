@@ -143,13 +143,22 @@ export interface WeeklyStudySummary {
   goalProgressPercent: number;
 }
 
-export type CalendarDayStatus = 'studied' | 'missed' | 'default';
+export type CalendarDayStatus = 'studied' | 'missed' | 'rest' | 'default';
+
+export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0=Mon (Seg) .. 6=Sun (Dom)
+
+export interface RestDaysConfig {
+  weekdays: WeekdayIndex[];
+  dates: string[];
+  excludedDates: string[];
+}
 
 export interface CalendarDayCell {
   dateKey: string;
   dayOfMonth: number;
   inCurrentMonth: boolean;
   isToday: boolean;
+  isRestDay: boolean;
   totalSeconds: number;
   sessionsCount: number;
   intensityLevel: 0 | 1 | 2 | 3 | 4;
@@ -186,6 +195,7 @@ export interface AppState {
   weeklyHours: number;
   subjects: Subject[];
   studySessions: StudySession[];
+  restDays: RestDaysConfig;
   theme: ThemePreference;
   minimizeToTray: boolean;
   pomodoroConfig: PomodoroConfig;

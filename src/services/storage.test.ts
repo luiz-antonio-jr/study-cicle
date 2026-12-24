@@ -32,6 +32,7 @@ describe('storage', () => {
       weeklyHours: 20,
       subjects: [],
       studySessions: [],
+      restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: null,
       minimizeToTray: true,
       pomodoroConfig: {
@@ -203,6 +204,7 @@ describe('storage', () => {
       weeklyHours: 168,
       subjects: [],
       studySessions: [],
+      restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: 'dark',
       minimizeToTray: true,
       pomodoroConfig: {
@@ -299,6 +301,11 @@ describe('storage', () => {
           completedAt: '2026-12-24T14:00:00.000Z',
         },
       ],
+      restDays: {
+        weekdays: [5, 6],
+        dates: ['2026-12-25'],
+        excludedDates: ['2026-12-27'],
+      },
       theme: 'light',
       minimizeToTray: false,
       pomodoroConfig: {
@@ -360,6 +367,52 @@ describe('storage', () => {
     expect(loadState(malformedStorage).cycleConfig).toEqual({
       difficultyMultipliers: { easy: 1.25, medium: 2, hard: 3 },
       weightValues: [1.5, 2, 3, 4.5, 5],
+    });
+  });
+
+  it('defaults restDays for legacy v1 state and sanitizes malformed restDays entries', () => {
+    const legacyStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 10,
+        subjects: [
+          {
+            id: 's1',
+            name: 'História',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'light',
+      }),
+    });
+
+    expect(loadState(legacyStorage).restDays).toEqual({
+      weekdays: [],
+      dates: [],
+      excludedDates: [],
+    });
+
+    const malformedStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 10,
+        subjects: [],
+        restDays: {
+          weekdays: [6, 99, 'bad', 6],
+          dates: ['2026-12-27', '2026-12-24', 'bad'],
+          excludedDates: ['2026-12-24', '2026-12-20'],
+        },
+      }),
+    });
+
+    expect(loadState(malformedStorage).restDays).toEqual({
+      weekdays: [6],
+      dates: ['2026-12-24'],
+      excludedDates: ['2026-12-20'],
     });
   });
 

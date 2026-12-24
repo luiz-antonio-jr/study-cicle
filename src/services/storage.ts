@@ -6,7 +6,11 @@ import {
   normalizeHexColor,
   sanitizeCycleConfig,
 } from '../domain/cycle';
-import { sanitizeStudySessions } from '../domain/history';
+import {
+  getDefaultRestDaysConfig,
+  sanitizeRestDaysConfig,
+  sanitizeStudySessions,
+} from '../domain/history';
 import type {
   AppState,
   PomodoroConfig,
@@ -50,6 +54,7 @@ export function getDefaultState(): AppState {
     weeklyHours: 20,
     subjects: [],
     studySessions: [],
+    restDays: getDefaultRestDaysConfig(),
     theme: null,
     minimizeToTray: true,
     pomodoroConfig: {
@@ -162,6 +167,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
       weeklyHours,
       subjects,
       studySessions,
+      restDays: sanitizeRestDaysConfig(record.restDays),
       theme,
       minimizeToTray,
       pomodoroConfig: sanitizeConfig(record.pomodoroConfig),

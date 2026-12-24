@@ -23,6 +23,8 @@ import {
   MAX_STORED_SESSIONS,
   parseDateKey,
   shiftYearMonth,
+  toggleRestDate,
+  toggleRestWeekday,
   toLocalDateKey,
 } from '../domain/history';
 import type {
@@ -357,7 +359,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     state.subjects = result.items;
     persist();
 
-    const focusTarget: ReorderFocusTarget = { subjectId, direction };
+    const focusTarget: ReorderFocusTarget = { subjectId };
     if (view === 'subjects') {
       renderSubjects(focusTarget);
     } else {
@@ -372,7 +374,11 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
   }
 
-  function reorderSubjectByIndex(fromIndex: number, toIndex: number): void {
+  function reorderSubjectByIndex(
+    fromIndex: number,
+    toIndex: number,
+    view: 'subjects' | 'dashboard',
+  ): void {
     if (
       fromIndex === toIndex ||
       fromIndex < 0 ||
@@ -385,7 +391,11 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     state.subjects = reorderSubjects(state.subjects, fromIndex, toIndex);
     const movedSubject = state.subjects[toIndex];
     persist();
-    renderSubjects();
+    if (view === 'subjects') {
+      renderSubjects();
+    } else {
+      renderDashboard();
+    }
 
     if (movedSubject) {
       announceReorder(
@@ -693,7 +703,8 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       onChangeHours: () => setStep('hours'),
       onOpenCycleConfig: () => cycleConfigModal.open(el.btnOpenCycleConfig),
       onAddSubject: addSubject,
-      onReorderSubject: reorderSubjectByIndex,
+      onReorderSubject: (fromIndex, toIndex) =>
+        reorderSubjectByIndex(fromIndex, toIndex, 'subjects'),
       onCancelReorder: () => {
         announceReorder(el.reorderStatus, 'Reordenação cancelada.');
       },
@@ -714,6 +725,11 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onOpenCycleConfig: () => cycleConfigModal.open(el.btnDashboardCycleConfig),
     onRequestResetWeek: showResetConfirmBar,
     onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
+    onReorderSubject: (fromIndex, toIndex) =>
+      reorderSubjectByIndex(fromIndex, toIndex, 'dashboard'),
+    onCancelReorder: () => {
+      announceReorder(el.reorderStatus, 'Reordenação cancelada.');
+    },
     onCancelResetWeek: () => {
       el.resetConfirmBar.classList.add('hidden');
     },
@@ -752,6 +768,16 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       evolutionViewState.selectedDateKey = todayKey;
       evolutionViewState.selectedWeekStartKey = getWeekStartKey(todayKey);
       evolutionViewState.scope = 'week';
+      renderEvolution();
+    },
+    onToggleRestWeekday: (weekday) => {
+      state.restDays = toggleRestWeekday(state.restDays, weekday);
+      persist();
+      renderEvolution();
+    },
+    onToggleSelectedRestDay: () => {
+      state.restDays = toggleRestDate(state.restDays, evolutionViewState.selectedDateKey);
+      persist();
       renderEvolution();
     },
     onPrevDetail: () => {
