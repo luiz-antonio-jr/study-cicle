@@ -209,3 +209,58 @@ export function createSlidersIcon(): SVGSVGElement {
 
   return svg;
 }
+
+export function createChevronUpIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '15',
+    height: '15',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2.2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+
+  svg.appendChild(createSvgElement('polyline', { points: '18 15 12 9 6 15' }));
+
+  return svg;
+}
+
+export function createChevronDownIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '15',
+    height: '15',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2.2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+
+  svg.appendChild(createSvgElement('polyline', { points: '6 9 12 15 18 9' }));
+
+  return svg;
+}
+
+export function createGripVerticalIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '15',
+    height: '15',
+    fill: 'currentColor',
+    'aria-hidden': 'true',
+  });
+
+  svg.appendChild(createSvgElement('circle', { cx: '9', cy: '6', r: '1.5' }));
+  svg.appendChild(createSvgElement('circle', { cx: '15', cy: '6', r: '1.5' }));
+  svg.appendChild(createSvgElement('circle', { cx: '9', cy: '12', r: '1.5' }));
+  svg.appendChild(createSvgElement('circle', { cx: '15', cy: '12', r: '1.5' }));
+  svg.appendChild(createSvgElement('circle', { cx: '9', cy: '18', r: '1.5' }));
+  svg.appendChild(createSvgElement('circle', { cx: '15', cy: '18', r: '1.5' }));
+
+  return svg;
+}

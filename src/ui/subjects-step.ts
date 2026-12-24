@@ -8,14 +8,19 @@ import {
   WEIGHT_OPTIONS,
 } from '../domain/cycle';
 import { formatMinutes, formatMultiplierValue } from '../domain/formatters';
-import type { AppState, DifficultyKey } from '../domain/types';
+import type { AppState, DifficultyKey, ReorderDirection } from '../domain/types';
 import {
   createSubjectColorTray,
   createSubjectColorTrigger,
   renderAddColorPicker,
 } from './color-picker';
 import type { AppElements } from './dom';
-import { createSlidersIcon, createTrashIcon } from './icons';
+import { createGripVerticalIcon, createSlidersIcon, createTrashIcon } from './icons';
+import {
+  bindVerticalListDragReorder,
+  createReorderButtons,
+  handleReorderKeyboardShortcut,
+} from './subject-reorder';
 
 export interface SubjectsStepCallbacks {
   onChangeHours(): void;
@@ -25,6 +30,9 @@ export interface SubjectsStepCallbacks {
   onUpdateWeight(subjectId: string, weight: number): void;
   onToggleColorPicker(subjectId: string): void;
   onUpdateColor(subjectId: string, color: string): void;
+  onMoveSubject(subjectId: string, direction: ReorderDirection): void;
+  onReorderSubject(fromIndex: number, toIndex: number): void;
+  onCancelReorder(): void;
   onRemoveSubject(subjectId: string): void;
   onBackToHours(): void;
   onGoDashboard(): void;
@@ -38,6 +46,7 @@ export interface SubjectsRenderOptions {
   onUpdateWeight(subjectId: string, weight: number): void;
   onToggleColorPicker(subjectId: string): void;
   onUpdateColor(subjectId: string, color: string): void;
+  onMoveSubject(subjectId: string, direction: ReorderDirection): void;
   onRemoveSubject(subjectId: string): void;
 }
 
@@ -93,9 +102,38 @@ export function renderSubjectsStep(
   el.btnGoDashboard.disabled = state.subjects.length === 0;
 
   el.setupSubjectsList.textContent = '';
-  for (const item of calc.items) {
+  const totalItems = calc.items.length;
+  for (let i = 0; i < totalItems; i += 1) {
+    const item = calc.items[i];
+    if (!item) {
+      continue;
+    }
     const li = document.createElement('li');
     li.className = 'setup-subject-row';
+    li.setAttribute('data-subject-id', item.id);
+    li.addEventListener('keydown', (event) => {
+      handleReorderKeyboardShortcut(event, item.id, i, totalItems, options.onMoveSubject);
+    });
+
+    const reorderControls = document.createElement('div');
+    reorderControls.className = 'subject-reorder-controls';
+
+    const dragHandle = document.createElement('span');
+    dragHandle.className = `subject-drag-handle${totalItems <= 1 ? ' is-disabled' : ''}`;
+    dragHandle.setAttribute('aria-hidden', 'true');
+    dragHandle.title = 'Arrastar para reordenar';
+    dragHandle.appendChild(createGripVerticalIcon());
+
+    const reorderButtons = createReorderButtons({
+      subjectId: item.id,
+      subjectName: item.name,
+      index: i,
+      total: totalItems,
+      onMove: options.onMoveSubject,
+    });
+
+    reorderControls.appendChild(dragHandle);
+    reorderControls.appendChild(reorderButtons);
 
     const main = document.createElement('div');
     main.className = 'setup-subject-main';
@@ -188,6 +226,7 @@ export function renderSubjectsStep(
       options.onRemoveSubject(item.id);
     });
 
+    li.appendChild(reorderControls);
     li.appendChild(main);
     li.appendChild(controlsWrap);
     li.appendChild(preview);
@@ -215,12 +254,23 @@ export function bindSubjectsStepEvents(
   setSelection: (next: { difficulty?: DifficultyKey; weight?: number }) => void,
   callbacks: Pick<
     SubjectsStepCallbacks,
-    'onChangeHours' | 'onOpenCycleConfig' | 'onAddSubject' | 'onBackToHours' | 'onGoDashboard'
+    | 'onChangeHours'
+    | 'onOpenCycleConfig'
+    | 'onAddSubject'
+    | 'onReorderSubject'
+    | 'onCancelReorder'
+    | 'onBackToHours'
+    | 'onGoDashboard'
   >,
 ): void {
   if (el.btnOpenCycleConfig.querySelector('svg') === null) {
     el.btnOpenCycleConfig.prepend(createSlidersIcon());
   }
+
+  bindVerticalListDragReorder(el.setupSubjectsList, signal, {
+    onReorder: callbacks.onReorderSubject,
+    onCancel: callbacks.onCancelReorder,
+  });
 
   el.btnChangeHours.addEventListener('click', callbacks.onChangeHours, { signal });
   el.btnOpenCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });

@@ -8,8 +8,10 @@ import {
   DEFAULT_WEIGHT,
   getDefaultCycleConfig,
   isDifficultyKey,
+  moveSubjectByDirection,
   normalizeHexColor,
   pickNextColor,
+  reorderSubjects,
   sanitizeWeight,
 } from '../domain/cycle';
 import {
@@ -25,6 +27,7 @@ import type {
   AppState,
   DifficultyKey,
   PomodoroMode,
+  ReorderDirection,
   SessionCompletionStatus,
   StepName,
 } from '../domain/types';
@@ -47,6 +50,7 @@ import {
 } from './evolution-step';
 import { bindHoursStepEvents, renderHoursStep } from './hours-step';
 import { createPomodoroModalController } from './pomodoro-modal';
+import { announceReorder, type ReorderFocusTarget, restoreReorderFocus } from './subject-reorder';
 import { bindSubjectsStepEvents, renderSubjectsStep, showSubjectError } from './subjects-step';
 
 export interface CreateAppOptions {
@@ -329,7 +333,58 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
   }
 
-  function renderSubjects(): void {
+  function moveSubject(
+    subjectId: string,
+    direction: ReorderDirection,
+    view: 'subjects' | 'dashboard',
+  ): void {
+    const result = moveSubjectByDirection(state.subjects, subjectId, direction);
+    if (!result.moved) {
+      return;
+    }
+    const movedSubject = result.items[result.toIndex];
+    state.subjects = result.items;
+    persist();
+
+    const focusTarget: ReorderFocusTarget = { subjectId, direction };
+    if (view === 'subjects') {
+      renderSubjects(focusTarget);
+    } else {
+      renderDashboard(undefined, focusTarget);
+    }
+
+    if (movedSubject) {
+      announceReorder(
+        el.reorderStatus,
+        `${movedSubject.name} movida para a posição ${result.toIndex + 1} de ${state.subjects.length}.`,
+      );
+    }
+  }
+
+  function reorderSubjectByIndex(fromIndex: number, toIndex: number): void {
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= state.subjects.length ||
+      toIndex >= state.subjects.length
+    ) {
+      return;
+    }
+    state.subjects = reorderSubjects(state.subjects, fromIndex, toIndex);
+    const movedSubject = state.subjects[toIndex];
+    persist();
+    renderSubjects();
+
+    if (movedSubject) {
+      announceReorder(
+        el.reorderStatus,
+        `${movedSubject.name} movida para a posição ${toIndex + 1} de ${state.subjects.length}.`,
+      );
+    }
+  }
+
+  function renderSubjects(reorderFocus?: ReorderFocusTarget): void {
     renderSubjectsStep(el, state, {
       selectedAddColor,
       openColorPickerSubjectId,
@@ -341,16 +396,22 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       onUpdateWeight: updateSubjectWeight,
       onToggleColorPicker: toggleSubjectColorPicker,
       onUpdateColor: updateSubjectColor,
+      onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'subjects'),
       onRemoveSubject: removeSubject,
     });
+    restoreReorderFocus(el.setupSubjectsList, reorderFocus ?? null);
   }
 
-  function renderDashboard(focusTarget?: ChecklistFocusTarget): void {
+  function renderDashboard(
+    focusTarget?: ChecklistFocusTarget,
+    reorderFocus?: ReorderFocusTarget,
+  ): void {
     renderDashboardStep(el, state, {
       onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
       openColorPickerSubjectId,
       onToggleColorPicker: toggleSubjectColorPicker,
       onUpdateColor: updateSubjectColor,
+      onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'dashboard'),
       openChecklists: openDashboardChecklists,
       editingItem: editingDashboardChecklistItem,
       onToggleChecklistOpen: (subjectId, open) => {
@@ -407,6 +468,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       },
     });
     restoreChecklistFocus(el.dashboardSubjectsList, focusTarget);
+    restoreReorderFocus(el.dashboardSubjectsList, reorderFocus ?? null);
   }
 
   function renderEvolution(): void {
@@ -620,6 +682,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       onChangeHours: () => setStep('hours'),
       onOpenCycleConfig: () => cycleConfigModal.open(el.btnOpenCycleConfig),
       onAddSubject: addSubject,
+      onReorderSubject: reorderSubjectByIndex,
+      onCancelReorder: () => {
+        announceReorder(el.reorderStatus, 'Reordenação cancelada.');
+      },
       onBackToHours: () => setStep('hours'),
       onGoDashboard: () => {
         if (state.subjects.length === 0) {
@@ -636,6 +702,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onEditCycle: () => setStep('subjects'),
     onOpenCycleConfig: () => cycleConfigModal.open(el.btnDashboardCycleConfig),
     onRequestResetWeek: showResetConfirmBar,
+    onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
     onCancelResetWeek: () => {
       el.resetConfirmBar.classList.add('hidden');
     },

@@ -1,10 +1,15 @@
-import { calculateCycle } from '../domain/cycle';
+import {
+  calculateCycle,
+  getNextSuggestedSubject,
+  getNextSuggestionReasonLabel,
+} from '../domain/cycle';
 import { formatDurationSeconds, formatMinutes, formatMultiplierValue } from '../domain/formatters';
-import type { AppState } from '../domain/types';
+import type { AppState, ReorderDirection } from '../domain/types';
 import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
 import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
+import { createReorderButtons, handleReorderKeyboardShortcut } from './subject-reorder';
 
 export interface DashboardStepCallbacks {
   onEditHours(): void;
@@ -21,6 +26,7 @@ export interface DashboardRenderOptions {
   openColorPickerSubjectId: string | null;
   onToggleColorPicker(subjectId: string): void;
   onUpdateColor(subjectId: string, color: string): void;
+  onMoveSubject(subjectId: string, direction: ReorderDirection): void;
   openChecklists: ReadonlySet<string>;
   editingItem: { subjectId: string; itemId: string } | null;
   onToggleChecklistOpen(subjectId: string, open: boolean): void;
@@ -40,9 +46,6 @@ export function renderDashboardStep(
     state.pomodoroConfig.focusMin,
     state.cycleConfig,
   );
-  const { easy, medium, hard } = state.cycleConfig.difficultyMultipliers;
-  const formattedWeights = state.cycleConfig.weightValues.map(formatMultiplierValue).join(', ');
-  el.distributionWeightsSummary.textContent = `Fácil ×${formatMultiplierValue(easy)} • Média ×${formatMultiplierValue(medium)} • Difícil ×${formatMultiplierValue(hard)} | Pesos: ${formattedWeights}`;
   const totalGoalSeconds = calc.totalMinutes * 60;
   let totalStudiedSeconds = 0;
   let totalPomodoros = 0;
@@ -111,14 +114,51 @@ export function renderDashboardStep(
     el.distributionLegend.appendChild(leg);
   }
 
+  const suggestion = getNextSuggestedSubject(calc.items);
+  if (!suggestion) {
+    el.nextSubjectCallout.classList.add('hidden');
+    el.nextSubjectCallout.removeAttribute('data-subject-id');
+    el.nextSubjectCallout.style.removeProperty('--suggested-accent-color');
+    el.btnNextSubjectStudy.disabled = true;
+    el.btnNextSubjectStudy.removeAttribute('aria-label');
+  } else {
+    const suggested = suggestion.subject;
+    const reasonLabel = getNextSuggestionReasonLabel(suggestion.reason);
+    el.nextSubjectCallout.classList.remove('hidden');
+    el.nextSubjectCallout.setAttribute('data-subject-id', suggested.id);
+    el.nextSubjectCallout.style.setProperty('--suggested-accent-color', suggested.color);
+    el.nextSubjectDot.style.backgroundColor = suggested.color;
+    el.nextSubjectName.textContent = suggested.name;
+    el.nextSubjectMeta.textContent = `${reasonLabel} • ${Math.round(suggested.progressPercent)}% concluído • Faltam ${formatDurationSeconds(suggested.remainingSeconds)}`;
+    el.btnNextSubjectStudy.disabled = false;
+    el.btnNextSubjectStudy.setAttribute(
+      'aria-label',
+      `Estudar ${suggested.name} (próxima sugerida)`,
+    );
+  }
+
   el.dashboardSubjectsList.textContent = '';
-  for (const item of calc.items) {
+  const totalItems = calc.items.length;
+  for (let i = 0; i < totalItems; i += 1) {
+    const item = calc.items[i];
+    if (!item) {
+      continue;
+    }
+    const isSuggested = suggestion?.subject.id === item.id;
     const card = document.createElement('article');
     card.className = 'subject-card';
+    card.setAttribute('data-subject-id', item.id);
     if (item.isCompleted) {
       card.classList.add('completed');
       card.setAttribute('data-completed', 'true');
     }
+    if (isSuggested) {
+      card.classList.add('is-suggested');
+      card.setAttribute('data-suggested', 'true');
+    }
+    card.addEventListener('keydown', (event) => {
+      handleReorderKeyboardShortcut(event, item.id, i, totalItems, options.onMoveSubject);
+    });
 
     const accent = document.createElement('div');
     accent.className = 'subject-card-accent';
@@ -164,6 +204,12 @@ export function renderDashboardStep(
 
     badgesWrap.appendChild(badge);
     badgesWrap.appendChild(weightBadge);
+    if (isSuggested) {
+      const suggestedBadge = document.createElement('span');
+      suggestedBadge.className = 'suggested-badge';
+      suggestedBadge.textContent = 'Próxima sugerida';
+      badgesWrap.appendChild(suggestedBadge);
+    }
     titleWrap.appendChild(titleRow);
     titleWrap.appendChild(badgesWrap);
 
@@ -226,12 +272,26 @@ export function renderDashboardStep(
     const footer = document.createElement('div');
     footer.className = 'subject-card-footer';
 
+    const footerMeta = document.createElement('div');
+    footerMeta.className = 'subject-card-footer-meta';
+
     const pomoInfo = document.createElement('span');
     pomoInfo.className = 'subject-pomo-info';
     pomoInfo.textContent =
       item.completedPomodoros === 1
         ? '1 pomodoro concluído'
         : `${item.completedPomodoros} pomodoros concluídos`;
+
+    const reorderButtons = createReorderButtons({
+      subjectId: item.id,
+      subjectName: item.name,
+      index: i,
+      total: totalItems,
+      onMove: options.onMoveSubject,
+    });
+
+    footerMeta.appendChild(pomoInfo);
+    footerMeta.appendChild(reorderButtons);
 
     const studyBtn = document.createElement('button');
     studyBtn.type = 'button';
@@ -255,7 +315,7 @@ export function renderDashboardStep(
       });
     }
 
-    footer.appendChild(pomoInfo);
+    footer.appendChild(footerMeta);
     footer.appendChild(studyBtn);
 
     const checklistEl = createSubjectChecklistElement({
@@ -294,7 +354,7 @@ export function renderDashboardStep(
 export function bindDashboardStepEvents(
   el: AppElements,
   signal: AbortSignal,
-  callbacks: Omit<DashboardStepCallbacks, 'onStudySubject'>,
+  callbacks: DashboardStepCallbacks,
 ): void {
   el.btnDashboardEditHours.addEventListener('click', callbacks.onEditHours, { signal });
   el.btnDashboardCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
@@ -302,4 +362,14 @@ export function bindDashboardStepEvents(
   el.btnResetWeek.addEventListener('click', callbacks.onRequestResetWeek, { signal });
   el.btnCancelReset.addEventListener('click', callbacks.onCancelResetWeek, { signal });
   el.btnConfirmReset.addEventListener('click', callbacks.onConfirmResetWeek, { signal });
+  el.btnNextSubjectStudy.addEventListener(
+    'click',
+    () => {
+      const subjectId = el.nextSubjectCallout.getAttribute('data-subject-id');
+      if (subjectId) {
+        callbacks.onStudySubject(subjectId);
+      }
+    },
+    { signal },
+  );
 }

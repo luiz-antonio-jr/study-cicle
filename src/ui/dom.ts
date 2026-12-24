@@ -2,6 +2,7 @@ import type { StepName } from '../domain/types';
 
 export interface AppElements {
   appShell: HTMLElement;
+  reorderStatus: HTMLElement;
   stepper: HTMLElement;
   stepNavButtons: NodeListOf<HTMLButtonElement>;
   headerActions: HTMLElement;
@@ -35,7 +36,7 @@ export interface AppElements {
   setupSubjectCount: HTMLElement;
   setupTotalPreview: HTMLElement;
   setupSubjectsEmpty: HTMLElement;
-  setupSubjectsList: HTMLUListElement;
+  setupSubjectsList: HTMLOListElement;
   btnBackToHours: HTMLButtonElement;
   btnGoDashboard: HTMLButtonElement;
 
@@ -53,8 +54,12 @@ export interface AppElements {
   kpiPomodoroTotal: HTMLElement;
   distributionBar: HTMLElement;
   distributionLegend: HTMLElement;
-  distributionWeightsSummary: HTMLElement;
   btnDashboardCycleConfig: HTMLButtonElement;
+  nextSubjectCallout: HTMLElement;
+  nextSubjectDot: HTMLElement;
+  nextSubjectName: HTMLElement;
+  nextSubjectMeta: HTMLElement;
+  btnNextSubjectStudy: HTMLButtonElement;
   dashboardSubjectsList: HTMLElement;
   btnEditCycle: HTMLButtonElement;
   btnResetWeek: HTMLButtonElement;
@@ -172,6 +177,7 @@ function queryRequired<T extends Element>(root: ParentNode, selector: string): T
 export function queryAppElements(root: Document = document): AppElements {
   return {
     appShell: queryRequired<HTMLElement>(root, '.app-shell'),
+    reorderStatus: getById<HTMLElement>(root, 'reorder-status'),
     stepper: getById<HTMLElement>(root, 'stepper'),
     stepNavButtons: root.querySelectorAll<HTMLButtonElement>('[data-step-nav]'),
     headerActions: getById<HTMLElement>(root, 'header-actions'),
@@ -210,7 +216,7 @@ export function queryAppElements(root: Document = document): AppElements {
     setupSubjectCount: getById<HTMLElement>(root, 'setup-subject-count'),
     setupTotalPreview: getById<HTMLElement>(root, 'setup-total-preview'),
     setupSubjectsEmpty: getById<HTMLElement>(root, 'setup-subjects-empty'),
-    setupSubjectsList: getById<HTMLUListElement>(root, 'setup-subjects-list'),
+    setupSubjectsList: getById<HTMLOListElement>(root, 'setup-subjects-list'),
     btnBackToHours: getById<HTMLButtonElement>(root, 'btn-back-to-hours'),
     btnGoDashboard: getById<HTMLButtonElement>(root, 'btn-go-dashboard'),
 
@@ -227,8 +233,12 @@ export function queryAppElements(root: Document = document): AppElements {
     kpiPomodoroTotal: getById<HTMLElement>(root, 'kpi-pomodoro-total'),
     distributionBar: getById<HTMLElement>(root, 'distribution-bar'),
     distributionLegend: getById<HTMLElement>(root, 'distribution-legend'),
-    distributionWeightsSummary: getById<HTMLElement>(root, 'distribution-weights-summary'),
     btnDashboardCycleConfig: getById<HTMLButtonElement>(root, 'btn-dashboard-cycle-config'),
+    nextSubjectCallout: getById<HTMLElement>(root, 'next-subject-callout'),
+    nextSubjectDot: getById<HTMLElement>(root, 'next-subject-dot'),
+    nextSubjectName: getById<HTMLElement>(root, 'next-subject-name'),
+    nextSubjectMeta: getById<HTMLElement>(root, 'next-subject-meta'),
+    btnNextSubjectStudy: getById<HTMLButtonElement>(root, 'btn-next-subject-study'),
     dashboardSubjectsList: getById<HTMLElement>(root, 'dashboard-subjects-list'),
     btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
     btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),

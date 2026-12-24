@@ -205,7 +205,7 @@
             <p>Nenhuma matéria adicionada ainda. Adicione pelo menos uma matéria acima para calcular seu ciclo.</p>
           </div>
 
-          <ul id="setup-subjects-list" class="setup-subjects-list" aria-live="polite"></ul>
+          <ol id="setup-subjects-list" class="setup-subjects-list" role="list" aria-label="Ordem das matérias no ciclo"></ol>
 
           <div class="card-footer-actions space-between">
             <button type="button" class="btn btn-secondary" id="btn-back-to-hours">
@@ -282,14 +282,29 @@
         <div class="card distribution-card">
           <div class="distribution-header">
             <h3>Distribuição do ciclo</h3>
-            <div class="distribution-header-meta">
-              <span class="distribution-weights" id="distribution-weights-summary">Fácil ×1 • Média ×2 • Difícil ×3 | Pesos: 1, 2, 3, 4, 5</span>
-              <button type="button" class="link-btn" id="btn-dashboard-cycle-config">Personalizar pesos</button>
-            </div>
+            <button type="button" class="link-btn" id="btn-dashboard-cycle-config">Personalizar pesos</button>
           </div>
           <div class="distribution-bar" id="distribution-bar" role="img" aria-label="Distribuição proporcional do tempo entre as matérias"></div>
           <div class="distribution-legend" id="distribution-legend"></div>
         </div>
+
+        <!-- Next suggested subject -->
+        <aside class="next-subject-callout hidden" id="next-subject-callout" aria-label="Próxima matéria sugerida">
+          <div class="next-subject-callout-main">
+            <span class="next-subject-pill">Próxima sugerida</span>
+            <div class="next-subject-info">
+              <span class="subject-dot" id="next-subject-dot" aria-hidden="true"></span>
+              <strong class="next-subject-name" id="next-subject-name"></strong>
+              <span class="next-subject-meta" id="next-subject-meta"></span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm next-subject-study-btn" id="btn-next-subject-study">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <span>Estudar</span>
+          </button>
+        </aside>
 
         <!-- Subject Cards -->
         <div class="dashboard-subjects-grid" id="dashboard-subjects-list"></div>
@@ -432,6 +447,7 @@
         </div>
       </section>
     </main>
+    <p id="reorder-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
 
   <!-- POMODORO MODAL -->
