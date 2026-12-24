@@ -81,6 +81,7 @@ export interface AppElements {
 
   pomoTabs: NodeListOf<HTMLButtonElement>;
   pomoRingProgress: SVGCircleElement;
+  pomoOvertimeBadge: HTMLElement;
   pomoClock: HTMLElement;
   pomoStatus: HTMLElement;
   pomoSessionCount: HTMLElement;
@@ -195,6 +196,7 @@ export function queryAppElements(root: Document = document): AppElements {
 
     pomoTabs: root.querySelectorAll<HTMLButtonElement>('[data-pomo-mode]'),
     pomoRingProgress: getById<SVGCircleElement>(root, 'pomo-ring-progress'),
+    pomoOvertimeBadge: getById<HTMLElement>(root, 'pomo-overtime-badge'),
     pomoClock: getById<HTMLElement>(root, 'pomo-clock'),
     pomoStatus: getById<HTMLElement>(root, 'pomo-status'),
     pomoSessionCount: getById<HTMLElement>(root, 'pomo-session-count'),

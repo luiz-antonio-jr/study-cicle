@@ -1,5 +1,10 @@
 import { calculateCycle } from '../domain/cycle';
-import { formatClock, formatDurationSeconds, formatMinutes } from '../domain/formatters';
+import {
+  formatClock,
+  formatDurationSeconds,
+  formatMinutes,
+  formatOvertimeClock,
+} from '../domain/formatters';
 import type {
   AppState,
   CalculatedSubject,
@@ -98,8 +103,24 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     deps.onSubjectProgressChanged();
   }
 
+  function flushUnsavedOvertimeFocus(): void {
+    if (!pomodoro?.getState().isOvertime) {
+      return;
+    }
+    const secs = pomodoro.consumeUnsavedFocusSeconds();
+    if (secs > 0) {
+      creditFocusToActiveSubject(secs, false);
+    }
+  }
+
   function renderPomodoroState(snap: PomodoroSnapshot): void {
     el.pomoDialog.setAttribute('data-mode', snap.mode);
+    if (snap.isOvertime) {
+      el.pomoDialog.setAttribute('data-overtime', 'true');
+    } else {
+      el.pomoDialog.removeAttribute('data-overtime');
+    }
+    el.pomoOvertimeBadge.classList.toggle('hidden', !snap.isOvertime);
 
     for (const tab of el.pomoTabs) {
       const isActive = tab.getAttribute('data-pomo-mode') === snap.mode;
@@ -107,7 +128,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
     }
 
-    const formattedClock = formatClock(snap.remainingSeconds);
+    const formattedClock = snap.isOvertime
+      ? formatOvertimeClock(snap.overtimeSeconds)
+      : formatClock(snap.remainingSeconds);
     el.pomoClock.textContent = formattedClock;
 
     el.pomoRingProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
@@ -115,12 +138,21 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       RING_CIRCUMFERENCE * (1 - snap.progressRatio),
     );
 
-    const focusBlocked = snap.mode === 'focus' && !snap.isRunning && isActiveSubjectCompleted();
+    const focusBlocked =
+      snap.mode === 'focus' && !snap.isRunning && !snap.isOvertime && isActiveSubjectCompleted();
     el.btnPomoToggle.disabled = focusBlocked;
 
     if (focusBlocked) {
       el.pomoStatus.textContent = 'Meta da matéria concluída';
       el.btnPomoToggle.textContent = 'Concluída';
+    } else if (snap.isOvertime) {
+      if (snap.isRunning) {
+        el.pomoStatus.textContent = 'Tempo extra em andamento';
+        el.btnPomoToggle.textContent = 'Pausar';
+      } else {
+        el.pomoStatus.textContent = 'Tempo extra pausado';
+        el.btnPomoToggle.textContent = 'Retomar';
+      }
     } else if (snap.isRunning) {
       el.pomoStatus.textContent =
         snap.mode === 'focus'
@@ -174,6 +206,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       const durationLabel = formatDurationSeconds(info.creditedSeconds);
       if (isActiveSubjectCompleted()) {
         completedSubjectGoalInSession = true;
+        pomodoro?.stopOvertime();
         el.pomoCompleteText.textContent = `Meta concluída! +${durationLabel} registrados em ${subjectName}.`;
         el.btnPomoNextAction.textContent = 'Fechar';
         if (pomodoro) {
@@ -181,7 +214,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         }
       } else {
         suggestedNextMode = info.suggestedNextMode;
-        el.pomoCompleteText.textContent = `Pomodoro concluído! +${durationLabel} registrados em ${subjectName}.`;
+        el.pomoCompleteText.textContent = `Pomodoro concluído! +${durationLabel} registrados em ${subjectName}. Contando tempo extra...`;
         el.btnPomoNextAction.textContent =
           info.suggestedNextMode === 'longBreak' ? 'Iniciar pausa longa' : 'Iniciar pausa curta';
       }
@@ -418,6 +451,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
           if (!pomodoro || !isPomodoroMode(mode)) {
             return;
           }
+          if (mode !== pomodoro.getState().mode) {
+            flushUnsavedOvertimeFocus();
+          }
           el.pomoCompleteBanner.classList.add('hidden');
           el.pomoUnsavedBar.classList.add('hidden');
           pomodoro.setMode(mode);
@@ -433,10 +469,17 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
           return;
         }
         const snap = pomodoro.getState();
-        if (snap.mode === 'focus' && !snap.isRunning && isActiveSubjectCompleted()) {
+        if (
+          snap.mode === 'focus' &&
+          !snap.isRunning &&
+          !snap.isOvertime &&
+          isActiveSubjectCompleted()
+        ) {
           return;
         }
-        el.pomoCompleteBanner.classList.add('hidden');
+        if (!snap.isOvertime) {
+          el.pomoCompleteBanner.classList.add('hidden');
+        }
         el.pomoUnsavedBar.classList.add('hidden');
         if (snap.isRunning) {
           pomodoro.pause();
@@ -472,6 +515,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         if (!pomodoro) {
           return;
         }
+        flushUnsavedOvertimeFocus();
         el.pomoCompleteBanner.classList.add('hidden');
         pomodoro.setMode(suggestedNextMode);
         pomodoro.start();

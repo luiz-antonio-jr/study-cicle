@@ -69,6 +69,9 @@ export interface CycleCalculation {
 export interface PomodoroSnapshot {
   mode: PomodoroMode;
   isRunning: boolean;
+  isOvertime: boolean;
+  overtimeMs: number;
+  overtimeSeconds: number;
   remainingMs: number;
   remainingSeconds: number;
   totalDurationMs: number;

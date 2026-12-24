@@ -513,4 +513,134 @@ describe('app integration flows', () => {
     firstBtn?.click();
     expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
   });
+
+  it('continues counting overtime after focus finishes and saves extra seconds without duplicating pomodoro count', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Direito',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    const badge = getRequiredElement<HTMLElement>('#pomo-overtime-badge');
+    const clock = getRequiredElement<HTMLElement>('#pomo-clock');
+    const status = getRequiredElement<HTMLElement>('#pomo-status');
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    const saveExitBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit');
+
+    toggleBtn.click();
+    vi.advanceTimersByTime(60_000);
+
+    expect(dialog.getAttribute('data-overtime')).toBe('true');
+    expect(badge.classList.contains('hidden')).toBe(false);
+    expect(badge.textContent).toBe('Tempo extra');
+    expect(clock.textContent).toBe('+00:00');
+    expect(status.textContent).toBe('Tempo extra em andamento');
+    expect(toggleBtn.textContent).toBe('Pausar');
+
+    vi.advanceTimersByTime(15_000);
+    expect(clock.textContent).toBe('+00:15');
+    expect(document.title).toContain('+00:15');
+    expect(saveExitBtn.disabled).toBe(false);
+    expect(saveExitBtn.textContent).toBe('Salvar 00:15 e sair');
+    expect(alarmService.playChime).toHaveBeenCalledTimes(1);
+
+    // Pause and resume during overtime (completion banner remains available)
+    toggleBtn.click();
+    expect(status.textContent).toBe('Tempo extra pausado');
+    expect(toggleBtn.textContent).toBe('Retomar');
+    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
+
+    toggleBtn.click();
+    vi.advanceTimersByTime(10_000);
+    expect(clock.textContent).toBe('+00:25');
+
+    saveExitBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(85);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+  });
+
+  it('flushes overtime focus seconds when switching to break via completion banner', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Português',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(70_000);
+
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    const badge = getRequiredElement<HTMLElement>('#pomo-overtime-badge');
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:10');
+
+    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
+    expect(nextActionBtn.textContent).toBe('Iniciar pausa curta');
+    nextActionBtn.click();
+
+    expect(dialog.hasAttribute('data-overtime')).toBe(false);
+    expect(dialog.getAttribute('data-mode')).toBe('shortBreak');
+    expect(badge.classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('01:00');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Em pausa curta');
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(70);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+  });
 });

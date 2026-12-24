@@ -25,6 +25,9 @@ describe('createPomodoro', () => {
     expect(timer.getState()).toEqual({
       mode: 'focus',
       isRunning: false,
+      isOvertime: false,
+      overtimeMs: 0,
+      overtimeSeconds: 0,
       remainingMs: 25 * 60 * 1000,
       remainingSeconds: 25 * 60,
       totalDurationMs: 25 * 60 * 1000,
@@ -109,12 +112,15 @@ describe('createPomodoro', () => {
         suggestedNextMode: i === 4 ? 'longBreak' : 'shortBreak',
       });
       expect(timer.getState().sessionPomodoros).toBe(i);
-      expect(timer.getState().isRunning).toBe(false);
+      expect(timer.getState().isRunning).toBe(true);
+      expect(timer.getState().isOvertime).toBe(true);
+      expect(timer.getState().overtimeSeconds).toBe(0);
+      expect(timer.getState().remainingSeconds).toBe(0);
     }
 
     expect(alarm.playChime).toHaveBeenCalledTimes(4);
 
-    // Completing a break suggests returning to focus
+    // Completing a break suggests returning to focus and stops normally
     timer.setMode('shortBreak');
     timer.start();
     vi.advanceTimersByTime(60_000);
@@ -123,6 +129,100 @@ describe('createPomodoro', () => {
       creditedSeconds: 0,
       suggestedNextMode: 'focus',
     });
+    expect(timer.getState().isRunning).toBe(false);
+    expect(timer.getState().isOvertime).toBe(false);
+  });
+
+  it('continues counting overtime past 00:00 and accumulates unsaved focus seconds', () => {
+    const alarm = createMockAlarm();
+    const onComplete = vi.fn();
+    const timer = createPomodoro({
+      config: { focusMin: 1, shortBreakMin: 1, longBreakMin: 2, soundEnabled: true },
+      alarmService: alarm,
+      onComplete,
+    });
+
+    timer.start();
+    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(15_500);
+
+    const state = timer.getState();
+    expect(state.isRunning).toBe(true);
+    expect(state.isOvertime).toBe(true);
+    expect(state.overtimeSeconds).toBe(15);
+    expect(state.unsavedFocusSeconds).toBe(15);
+    expect(state.remainingSeconds).toBe(0);
+    expect(state.progressRatio).toBe(1);
+    expect(state.sessionPomodoros).toBe(1);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(alarm.playChime).toHaveBeenCalledTimes(1);
+  });
+
+  it('pauses and resumes during overtime without resetting elapsed overtime', () => {
+    const alarm = createMockAlarm();
+    const timer = createPomodoro({
+      config: { focusMin: 1, shortBreakMin: 1, longBreakMin: 2, soundEnabled: true },
+      alarmService: alarm,
+    });
+
+    timer.start();
+    vi.advanceTimersByTime(60_000);
+    vi.advanceTimersByTime(12_000);
+    timer.pause();
+
+    expect(timer.getState().isRunning).toBe(false);
+    expect(timer.getState().isOvertime).toBe(true);
+    expect(timer.getState().overtimeSeconds).toBe(12);
+
+    vi.advanceTimersByTime(10_000);
+    expect(timer.getState().overtimeSeconds).toBe(12);
+
+    timer.start();
+    vi.advanceTimersByTime(8_000);
+    expect(timer.getState().isRunning).toBe(true);
+    expect(timer.getState().isOvertime).toBe(true);
+    expect(timer.getState().overtimeSeconds).toBe(20);
+    expect(timer.getState().unsavedFocusSeconds).toBe(20);
+  });
+
+  it('clears overtime state on reset, setMode, resetSession, and stopOvertime', () => {
+    const alarm = createMockAlarm();
+    const timer = createPomodoro({
+      config: { focusMin: 1, shortBreakMin: 1, longBreakMin: 2, soundEnabled: true },
+      alarmService: alarm,
+    });
+
+    timer.start();
+    vi.advanceTimersByTime(65_000);
+    expect(timer.getState().isOvertime).toBe(true);
+
+    timer.reset({ clearUnsaved: true });
+    expect(timer.getState().isOvertime).toBe(false);
+    expect(timer.getState().overtimeMs).toBe(0);
+    expect(timer.getState().overtimeSeconds).toBe(0);
+
+    timer.start();
+    vi.advanceTimersByTime(65_000);
+    timer.setMode('shortBreak');
+    expect(timer.getState().isOvertime).toBe(false);
+    expect(timer.getState().overtimeMs).toBe(0);
+    expect(timer.getState().overtimeSeconds).toBe(0);
+
+    timer.setMode('focus');
+    timer.start();
+    vi.advanceTimersByTime(65_000);
+    timer.resetSession();
+    expect(timer.getState().isOvertime).toBe(false);
+    expect(timer.getState().overtimeMs).toBe(0);
+    expect(timer.getState().overtimeSeconds).toBe(0);
+
+    timer.start();
+    vi.advanceTimersByTime(65_000);
+    timer.stopOvertime();
+    expect(timer.getState().isRunning).toBe(false);
+    expect(timer.getState().isOvertime).toBe(false);
+    expect(timer.getState().overtimeMs).toBe(0);
+    expect(timer.getState().overtimeSeconds).toBe(0);
   });
 
   it('clamps configure values and updates remainingMs only while stopped', () => {

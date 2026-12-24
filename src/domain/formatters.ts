@@ -34,3 +34,7 @@ export function formatClock(totalSeconds: number): string {
   const seconds = secs % 60;
   return `${pad2(minutes)}:${pad2(seconds)}`;
 }
+
+export function formatOvertimeClock(totalSeconds: number): string {
+  return `+${formatClock(totalSeconds)}`;
+}

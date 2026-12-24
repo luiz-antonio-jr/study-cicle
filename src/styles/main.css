@@ -49,6 +49,7 @@
   --pomo-focus: #6366f1;
   --pomo-break: #14b8a6;
   --pomo-long: #38bdf8;
+  --pomo-overtime: #f59e0b;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -1588,6 +1589,51 @@ input:focus-visible {
 
 .pomo-dialog[data-mode="longBreak"] .pomo-ring-progress {
   stroke: var(--pomo-long);
+}
+
+.pomo-dialog[data-overtime="true"] .pomo-ring-progress {
+  stroke: var(--pomo-overtime);
+}
+
+.pomo-overtime-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  margin-bottom: 6px;
+}
+
+.pomo-dialog[data-overtime="true"] .pomo-overtime-badge {
+  animation: pomo-overtime-pulse 1.8s ease-in-out infinite;
+}
+
+.pomo-dialog[data-overtime="true"] .pomo-clock {
+  color: #fcd34d;
+}
+
+.pomo-dialog[data-overtime="true"] .pomo-status {
+  color: #fde68a;
+}
+
+@keyframes pomo-overtime-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pomo-dialog[data-overtime="true"] .pomo-overtime-badge {
+    animation: none;
+  }
 }
 
 .pomo-timer-center {
