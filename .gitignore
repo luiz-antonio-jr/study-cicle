@@ -14,6 +14,12 @@ node_modules/
 dist/
 coverage/
 
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
 # Rust / Tauri build outputs
 target/
 src-tauri/target/
