@@ -38,3 +38,99 @@ export function formatClock(totalSeconds: number): string {
 export function formatOvertimeClock(totalSeconds: number): string {
   return `+${formatClock(totalSeconds)}`;
 }
+
+export const WEEKDAY_LABELS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as const;
+
+const MONTH_NAMES_TITLE = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+] as const;
+
+const MONTH_NAMES_LOWER = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const;
+
+const DATE_KEY_PARTS_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatMonthYear(year: number, month: number): string {
+  const monthLabel = MONTH_NAMES_TITLE[month - 1];
+  if (!monthLabel) {
+    return String(year);
+  }
+  return `${monthLabel} de ${year}`;
+}
+
+export function formatDateKeyShort(dateKey: string): string {
+  const match = DATE_KEY_PARTS_RE.exec(dateKey);
+  if (!match?.[2] || !match[3]) {
+    return dateKey;
+  }
+  return `${match[3]}/${match[2]}`;
+}
+
+export function formatDateKeyFull(dateKey: string): string {
+  const match = DATE_KEY_PARTS_RE.exec(dateKey);
+  if (!match?.[1] || !match[2] || !match[3]) {
+    return dateKey;
+  }
+  const monthIndex = Number(match[2]) - 1;
+  const monthLabel = MONTH_NAMES_LOWER[monthIndex];
+  if (!monthLabel) {
+    return dateKey;
+  }
+  return `${Number(match[3])} de ${monthLabel} de ${match[1]}`;
+}
+
+export function formatWeekRange(weekStartKey: string, weekEndKey: string): string {
+  return `${formatDateKeyShort(weekStartKey)} – ${formatDateKeyShort(weekEndKey)}`;
+}
+
+export function formatTimeFromIso(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) {
+    return '--:--';
+  }
+  return `${pad2(parsed.getHours())}:${pad2(parsed.getMinutes())}`;
+}
+
+export function formatCompactDuration(totalSeconds: number): string {
+  const numeric = Number(totalSeconds);
+  const secs = Math.floor(Number.isFinite(numeric) ? numeric : 0);
+  if (secs <= 0) {
+    return '';
+  }
+  if (secs < 60) {
+    return `${secs}s`;
+  }
+  const totalMinutes = Math.floor(secs / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const remainder = totalMinutes % 60;
+  if (hours === 0) {
+    return `${remainder}m`;
+  }
+  if (remainder === 0) {
+    return `${hours}h`;
+  }
+  return `${hours}h${pad2(remainder)}`;
+}

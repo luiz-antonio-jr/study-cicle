@@ -11,6 +11,7 @@ import type {
   PomodoroCompletionInfo,
   PomodoroMode,
   PomodoroSnapshot,
+  SessionCompletionStatus,
   Subject,
 } from '../domain/types';
 import { createPomodoro, type PomodoroController } from '../pomodoro/timer';
@@ -41,6 +42,13 @@ export interface PomodoroModalDeps {
   onConfigChanged(): void;
   checklistCallbacks: ChecklistCallbacks;
   onSubjectChecklistChanged(): void;
+  onRecordStudySession(params: {
+    subjectId: string;
+    durationSeconds: number;
+    mode: PomodoroMode;
+    status: SessionCompletionStatus;
+  }): string | null;
+  onAppendStudySession(sessionId: string, additionalSeconds: number): void;
 }
 
 export interface PomodoroModalController {
@@ -59,6 +67,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   let lastFocusedElement: Element | null = null;
   let isChecklistOpen = false;
   let editingChecklistItemId: string | null = null;
+  let activeOvertimeSessionId: string | null = null;
 
   function findSubject(subjectId: string | null): Subject | null {
     if (!subjectId) {
@@ -186,13 +195,28 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     deps.onSubjectProgressChanged();
   }
 
+  function recordOvertimeFocus(subjectId: string, seconds: number): void {
+    if (activeOvertimeSessionId) {
+      deps.onAppendStudySession(activeOvertimeSessionId, seconds);
+      activeOvertimeSessionId = null;
+      return;
+    }
+    deps.onRecordStudySession({
+      subjectId,
+      durationSeconds: seconds,
+      mode: 'focus',
+      status: 'overtime',
+    });
+  }
+
   function flushUnsavedOvertimeFocus(): void {
-    if (!pomodoro?.getState().isOvertime) {
+    if (!pomodoro?.getState().isOvertime || !activeSubjectId) {
       return;
     }
     const secs = pomodoro.consumeUnsavedFocusSeconds();
     if (secs > 0) {
       creditFocusToActiveSubject(secs, false);
+      recordOvertimeFocus(activeSubjectId, secs);
     }
   }
 
@@ -286,6 +310,14 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
 
     if (info.mode === 'focus') {
       creditFocusToActiveSubject(info.creditedSeconds, true);
+      if (activeSubjectId && info.creditedSeconds > 0) {
+        activeOvertimeSessionId = deps.onRecordStudySession({
+          subjectId: activeSubjectId,
+          durationSeconds: info.creditedSeconds,
+          mode: 'focus',
+          status: 'completed',
+        });
+      }
       const durationLabel = formatDurationSeconds(info.creditedSeconds);
       if (isActiveSubjectCompleted()) {
         completedSubjectGoalInSession = true;
@@ -346,6 +378,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     completedSubjectGoalInSession = false;
     isChecklistOpen = false;
     editingChecklistItemId = null;
+    activeOvertimeSessionId = null;
 
     const timer = ensurePomodoro();
     timer.configure(deps.getState().pomodoroConfig);
@@ -373,6 +406,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     completedSubjectGoalInSession = false;
     isChecklistOpen = false;
     editingChecklistItemId = null;
+    activeOvertimeSessionId = null;
     el.pomoChecklistContainer.textContent = '';
     el.pomoModal.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
@@ -400,11 +434,22 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   }
 
   function handleSaveAndExit(): void {
-    if (pomodoro) {
+    if (pomodoro && activeSubjectId) {
       pomodoro.pause();
+      const wasOvertime = pomodoro.getState().isOvertime;
       const secs = pomodoro.consumeUnsavedFocusSeconds();
       if (secs > 0) {
         creditFocusToActiveSubject(secs, false);
+        if (wasOvertime) {
+          recordOvertimeFocus(activeSubjectId, secs);
+        } else {
+          deps.onRecordStudySession({
+            subjectId: activeSubjectId,
+            durationSeconds: secs,
+            mode: 'focus',
+            status: 'partial',
+          });
+        }
       }
     }
     finalizeClose();
@@ -544,6 +589,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
           }
           if (mode !== pomodoro.getState().mode) {
             flushUnsavedOvertimeFocus();
+            activeOvertimeSessionId = null;
           }
           el.pomoCompleteBanner.classList.add('hidden');
           el.pomoUnsavedBar.classList.add('hidden');
@@ -589,6 +635,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         }
         el.pomoCompleteBanner.classList.add('hidden');
         el.pomoUnsavedBar.classList.add('hidden');
+        activeOvertimeSessionId = null;
         pomodoro.reset({ clearUnsaved: false });
       },
       { signal },

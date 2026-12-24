@@ -5,7 +5,21 @@ import {
   updateChecklistItemText,
 } from '../domain/checklist';
 import { DEFAULT_WEIGHT, isDifficultyKey, pickNextColor, sanitizeWeight } from '../domain/cycle';
-import type { AppState, DifficultyKey, StepName } from '../domain/types';
+import {
+  createStudySession,
+  getWeekStartKey,
+  MAX_STORED_SESSIONS,
+  parseDateKey,
+  shiftYearMonth,
+  toLocalDateKey,
+} from '../domain/history';
+import type {
+  AppState,
+  DifficultyKey,
+  PomodoroMode,
+  SessionCompletionStatus,
+  StepName,
+} from '../domain/types';
 import type { AlarmService } from '../services/alarm';
 import { loadState, saveState } from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
@@ -17,6 +31,11 @@ import {
 } from './checklist';
 import { bindDashboardStepEvents, renderDashboardStep } from './dashboard-step';
 import { queryAppElements } from './dom';
+import {
+  bindEvolutionStepEvents,
+  type EvolutionViewState,
+  renderEvolutionStep,
+} from './evolution-step';
 import { bindHoursStepEvents, renderHoursStep } from './hours-step';
 import { createPomodoroModalController } from './pomodoro-modal';
 import { bindSubjectsStepEvents, renderSubjectsStep, showSubjectError } from './subjects-step';
@@ -45,9 +64,67 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   let selectedAddWeight = DEFAULT_WEIGHT;
   const openDashboardChecklists = new Set<string>();
   let editingDashboardChecklistItem: { subjectId: string; itemId: string } | null = null;
+  const initialToday = new Date();
+  const initialTodayKey = toLocalDateKey(initialToday);
+  const evolutionViewState: EvolutionViewState = {
+    year: initialToday.getFullYear(),
+    month: initialToday.getMonth() + 1,
+    detailMode: 'day',
+    selectedDateKey: initialTodayKey,
+    selectedWeekStartKey: getWeekStartKey(initialTodayKey),
+    scope: 'week',
+    dayChartMode: 'pie',
+    periodChartMode: 'pie',
+  };
 
   function findSubjectById(subjectId: string) {
     return state.subjects.find((item) => item.id === subjectId) ?? null;
+  }
+
+  function recordStudySession(params: {
+    subjectId: string;
+    durationSeconds: number;
+    mode: PomodoroMode;
+    status: SessionCompletionStatus;
+  }): string | null {
+    const subject = findSubjectById(params.subjectId);
+    if (!subject) {
+      return null;
+    }
+    const session = createStudySession({
+      subjectId: subject.id,
+      subjectName: subject.name,
+      subjectColor: subject.color,
+      durationSeconds: params.durationSeconds,
+      mode: params.mode,
+      status: params.status,
+    });
+    if (!session) {
+      return null;
+    }
+    state.studySessions.push(session);
+    if (state.studySessions.length > MAX_STORED_SESSIONS) {
+      state.studySessions = state.studySessions.slice(
+        state.studySessions.length - MAX_STORED_SESSIONS,
+      );
+    }
+    persist();
+    return session.id;
+  }
+
+  function appendStudySession(sessionId: string, additionalSeconds: number): void {
+    const extra = Math.floor(Number(additionalSeconds));
+    if (!Number.isFinite(extra) || extra <= 0) {
+      return;
+    }
+    const session = state.studySessions.find((item) => item.id === sessionId);
+    if (!session) {
+      return;
+    }
+    session.durationSeconds += extra;
+    session.status = 'overtime';
+    session.completedAt = new Date().toISOString();
+    persist();
   }
 
   const checklistCallbacks: ChecklistCallbacks = {
@@ -122,8 +199,25 @@ export function createApp(options: CreateAppOptions = {}): AppController {
 
   function renderHeader(): void {
     const isDashboard = state.step === 'dashboard';
-    el.stepper.classList.toggle('hidden', isDashboard);
-    el.headerActions.classList.toggle('hidden', !isDashboard);
+    const isEvolution = state.step === 'evolution';
+    const isWorkspaceView = isDashboard || isEvolution;
+
+    el.stepper.classList.toggle('hidden', isWorkspaceView);
+    el.headerActions.classList.toggle('hidden', !isWorkspaceView);
+    el.btnHeaderReset.classList.toggle('hidden', isEvolution);
+
+    el.btnNavDashboard.classList.toggle('active', isDashboard);
+    el.btnNavEvolution.classList.toggle('active', isEvolution);
+    if (isDashboard) {
+      el.btnNavDashboard.setAttribute('aria-current', 'page');
+      el.btnNavEvolution.removeAttribute('aria-current');
+    } else if (isEvolution) {
+      el.btnNavEvolution.setAttribute('aria-current', 'page');
+      el.btnNavDashboard.removeAttribute('aria-current');
+    } else {
+      el.btnNavDashboard.removeAttribute('aria-current');
+      el.btnNavEvolution.removeAttribute('aria-current');
+    }
 
     for (const btn of el.stepNavButtons) {
       const target = btn.getAttribute('data-step-nav');
@@ -160,6 +254,19 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onSubjectChecklistChanged: () => {
       if (state.step === 'dashboard') {
         renderDashboard();
+      }
+    },
+    onRecordStudySession: (params) => {
+      const id = recordStudySession(params);
+      if (state.step === 'evolution') {
+        renderEvolution();
+      }
+      return id;
+    },
+    onAppendStudySession: (sessionId, additionalSeconds) => {
+      appendStudySession(sessionId, additionalSeconds);
+      if (state.step === 'evolution') {
+        renderEvolution();
       }
     },
   });
@@ -233,6 +340,38 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     restoreChecklistFocus(el.dashboardSubjectsList, focusTarget);
   }
 
+  function renderEvolution(): void {
+    renderEvolutionStep(
+      el,
+      state,
+      evolutionViewState,
+      {
+        onSelectDay: (dateKey) => {
+          evolutionViewState.detailMode = 'day';
+          evolutionViewState.selectedDateKey = dateKey;
+          evolutionViewState.selectedWeekStartKey = getWeekStartKey(dateKey);
+          evolutionViewState.scope = 'week';
+          const parsed = parseDateKey(dateKey);
+          if (
+            parsed &&
+            (parsed.year !== evolutionViewState.year || parsed.month !== evolutionViewState.month)
+          ) {
+            evolutionViewState.year = parsed.year;
+            evolutionViewState.month = parsed.month;
+          }
+          renderEvolution();
+        },
+        onSelectWeek: (weekStartKey) => {
+          evolutionViewState.detailMode = 'week';
+          evolutionViewState.selectedWeekStartKey = weekStartKey;
+          evolutionViewState.scope = 'month';
+          renderEvolution();
+        },
+      },
+      toLocalDateKey(),
+    );
+  }
+
   function render(): void {
     renderHeader();
     for (const key of Object.keys(el.sections) as StepName[]) {
@@ -243,16 +382,36 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       renderHoursStep(el, state.weeklyHours);
     } else if (state.step === 'subjects') {
       renderSubjects();
+    } else if (state.step === 'evolution') {
+      renderEvolution();
     } else {
       renderDashboard();
     }
   }
 
   function setStep(stepName: StepName): void {
-    const resolvedStep =
-      stepName === 'dashboard' && state.subjects.length === 0 ? 'subjects' : stepName;
+    let resolvedStep: StepName = stepName;
+    if (resolvedStep === 'dashboard' && state.subjects.length === 0) {
+      resolvedStep = 'subjects';
+    } else if (
+      resolvedStep === 'evolution' &&
+      state.subjects.length === 0 &&
+      state.studySessions.length === 0
+    ) {
+      resolvedStep = 'subjects';
+    }
     state.step = resolvedStep;
     el.resetConfirmBar.classList.add('hidden');
+    el.clearHistoryConfirmBar.classList.add('hidden');
+    if (resolvedStep === 'evolution') {
+      const todayKey = toLocalDateKey();
+      const parsed = parseDateKey(todayKey);
+      if (parsed && evolutionViewState.selectedDateKey === '') {
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
+        evolutionViewState.selectedDateKey = todayKey;
+      }
+    }
     persist();
     render();
   }
@@ -348,6 +507,8 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     );
   }
 
+  el.btnNavDashboard.addEventListener('click', () => setStep('dashboard'), { signal });
+  el.btnNavEvolution.addEventListener('click', () => setStep('evolution'), { signal });
   el.btnHeaderEdit.addEventListener('click', () => setStep('subjects'), { signal });
   el.btnHeaderReset.addEventListener('click', showResetConfirmBar, { signal });
   el.btnThemeToggle.addEventListener('click', toggleTheme, { signal });
@@ -400,6 +561,62 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       el.resetConfirmBar.classList.add('hidden');
       persist();
       renderDashboard();
+    },
+  });
+
+  bindEvolutionStepEvents(el, signal, {
+    onPrevMonth: () => {
+      const next = shiftYearMonth(evolutionViewState.year, evolutionViewState.month, -1);
+      evolutionViewState.year = next.year;
+      evolutionViewState.month = next.month;
+      renderEvolution();
+    },
+    onNextMonth: () => {
+      const next = shiftYearMonth(evolutionViewState.year, evolutionViewState.month, 1);
+      evolutionViewState.year = next.year;
+      evolutionViewState.month = next.month;
+      renderEvolution();
+    },
+    onGoToday: () => {
+      const todayKey = toLocalDateKey();
+      const parsed = parseDateKey(todayKey);
+      if (parsed) {
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
+      }
+      evolutionViewState.detailMode = 'day';
+      evolutionViewState.selectedDateKey = todayKey;
+      evolutionViewState.selectedWeekStartKey = getWeekStartKey(todayKey);
+      evolutionViewState.scope = 'week';
+      renderEvolution();
+    },
+    onChangeScope: (scope) => {
+      evolutionViewState.scope = scope;
+      renderEvolution();
+    },
+    onChangeDayChartMode: (mode) => {
+      evolutionViewState.dayChartMode = mode;
+      renderEvolution();
+    },
+    onChangePeriodChartMode: (mode) => {
+      evolutionViewState.periodChartMode = mode;
+      renderEvolution();
+    },
+    onBackToDashboard: () => setStep('dashboard'),
+    onRequestClearHistory: () => {
+      el.clearHistoryConfirmBar.classList.remove('hidden');
+      if (typeof el.clearHistoryConfirmBar.scrollIntoView === 'function') {
+        el.clearHistoryConfirmBar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    },
+    onCancelClearHistory: () => {
+      el.clearHistoryConfirmBar.classList.add('hidden');
+    },
+    onConfirmClearHistory: () => {
+      state.studySessions = [];
+      el.clearHistoryConfirmBar.classList.add('hidden');
+      persist();
+      renderEvolution();
     },
   });
 

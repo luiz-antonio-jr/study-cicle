@@ -41,6 +41,10 @@
         </nav>
 
         <div class="header-actions hidden" id="header-actions">
+          <nav class="view-nav" aria-label="Visualizações do aplicativo">
+            <button type="button" class="view-nav-btn active" id="btn-nav-dashboard" data-view-nav="dashboard" aria-current="page">Seu ciclo</button>
+            <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution">Evolução</button>
+          </nav>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-header-edit">Editar ciclo</button>
           <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-header-reset">Zerar semana</button>
         </div>
@@ -225,7 +229,7 @@
         <div class="inline-alert hidden" id="reset-confirm-bar" role="alert">
           <div class="inline-alert-text">
             <strong>Zerar progresso semanal?</strong>
-            <span>O tempo estudado e os pomodoros concluídos voltarão a zero, mantendo suas matérias e meta semanal.</span>
+            <span>O tempo estudado e os pomodoros concluídos do ciclo atual voltarão a zero, mantendo suas matérias, meta semanal e histórico.</span>
           </div>
           <div class="inline-alert-actions">
             <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-reset">Sim, zerar progresso</button>
@@ -281,6 +285,127 @@
         <div class="dashboard-footer-actions">
           <button type="button" class="btn btn-secondary" id="btn-edit-cycle">Editar matérias / horas</button>
           <button type="button" class="btn btn-ghost btn-danger-text" id="btn-reset-week">Zerar progresso semanal</button>
+        </div>
+      </section>
+
+      <!-- STEP 4: EVOLUTION (CALENDAR, WEEKLY AGGREGATION & HISTORY) -->
+      <section class="view-section hidden" id="step-evolution" aria-labelledby="evolution-heading">
+        <div class="dashboard-heading-row">
+          <div>
+            <h2 id="evolution-heading" class="section-title">Evolução de estudos</h2>
+            <p class="section-subtitle">Acompanhe quanto você estudou em cada dia, os totais por semana e o histórico de sessões.</p>
+          </div>
+        </div>
+
+        <!-- Inline clear history confirmation -->
+        <div class="inline-alert hidden" id="clear-history-confirm-bar" role="alert">
+          <div class="inline-alert-text">
+            <strong>Limpar histórico de sessões?</strong>
+            <span>Todos os registros de sessões passadas serão removidos permanentemente. O progresso do ciclo atual e suas matérias serão mantidos.</span>
+          </div>
+          <div class="inline-alert-actions">
+            <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-clear-history">Sim, limpar histórico</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-clear-history">Cancelar</button>
+          </div>
+        </div>
+
+        <!-- KPI cards -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Estudado hoje</span>
+            </div>
+            <div class="kpi-value" id="evo-kpi-today">0min</div>
+            <div class="kpi-meta" id="evo-kpi-today-meta">Nenhuma sessão hoje</div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Esta semana</span>
+              <span class="kpi-badge" id="evo-kpi-week-percent">0%</span>
+            </div>
+            <div class="kpi-value" id="evo-kpi-week">0min</div>
+            <div class="progress-track">
+              <div class="progress-fill" id="evo-kpi-week-bar" style="width: 0%;"></div>
+            </div>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-label">No mês exibido</span>
+            </div>
+            <div class="kpi-value" id="evo-kpi-month">0min</div>
+            <div class="kpi-meta" id="evo-kpi-month-meta">0 dias ativos • sequência de 0 dias</div>
+          </article>
+        </div>
+
+        <!-- Monthly Calendar with Weekly Aggregation -->
+        <div class="card evolution-calendar-card">
+          <div class="calendar-toolbar">
+            <div class="calendar-nav-group">
+              <button type="button" class="icon-btn" id="btn-evo-prev-month" aria-label="Mês anterior" title="Mês anterior"></button>
+              <h3 id="evo-calendar-month-label" class="calendar-month-label">Mês</h3>
+              <button type="button" class="icon-btn" id="btn-evo-next-month" aria-label="Próximo mês" title="Próximo mês"></button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-evo-today">Hoje</button>
+          </div>
+
+          <div class="calendar-scroll-wrap">
+            <div class="calendar-grid" id="evo-calendar-grid" role="group" aria-label="Calendário de estudos com totais semanais"></div>
+          </div>
+        </div>
+
+        <!-- Day detail & History -->
+        <div class="evolution-details-grid">
+          <article class="card evo-detail-card" id="evo-day-detail-card">
+            <div class="evo-detail-header">
+              <div>
+                <h3 id="evo-selected-day-title" class="evo-card-title">Dia selecionado</h3>
+                <p class="evo-card-subtitle">Detalhamento por matéria e sessões</p>
+              </div>
+              <div class="evo-header-controls">
+                <div class="evo-scope-group evo-chart-toggle" role="group" aria-label="Tipo de gráfico do dia">
+                  <button type="button" class="evo-scope-btn active" data-day-chart-mode="pie" aria-pressed="true">Pizza</button>
+                  <button type="button" class="evo-scope-btn" data-day-chart-mode="bar" aria-pressed="false">Barras</button>
+                </div>
+                <span class="kpi-badge" id="evo-selected-day-total">0min</span>
+              </div>
+            </div>
+            <div id="evo-selected-day-content" class="evo-selected-day-content"></div>
+          </article>
+
+          <article class="card evo-detail-card" id="evo-history-card">
+            <div class="evo-detail-header">
+              <div>
+                <h3 class="evo-card-title">Resumo por matéria</h3>
+                <p id="evo-period-subtitle" class="evo-card-subtitle">Semana selecionada</p>
+              </div>
+              <span class="kpi-badge" id="evo-period-total">0min</span>
+            </div>
+            <div class="evo-history-toolbar">
+              <div class="evo-scope-group" id="evo-scope-controls" role="group" aria-label="Período dos totais por matéria">
+                <button type="button" class="evo-scope-btn active" data-evo-scope="week" aria-pressed="true">Semana</button>
+                <button type="button" class="evo-scope-btn" data-evo-scope="month" aria-pressed="false">Mês</button>
+                <button type="button" class="evo-scope-btn" data-evo-scope="all" aria-pressed="false">Tudo</button>
+              </div>
+              <div class="evo-scope-group evo-chart-toggle" role="group" aria-label="Tipo de gráfico do período">
+                <button type="button" class="evo-scope-btn active" data-period-chart-mode="pie" aria-pressed="true">Pizza</button>
+                <button type="button" class="evo-scope-btn" data-period-chart-mode="bar" aria-pressed="false">Barras</button>
+              </div>
+            </div>
+            <div id="evo-subject-totals" class="evo-subject-totals"></div>
+
+            <div class="evo-recent-section">
+              <h4 class="evo-section-label">Sessões recentes</h4>
+              <div id="evo-recent-sessions" class="evo-recent-sessions"></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Footer actions -->
+        <div class="evolution-footer-actions">
+          <button type="button" class="btn btn-secondary" id="btn-evo-back-dashboard">Voltar para o ciclo</button>
+          <button type="button" class="btn btn-ghost btn-danger-text" id="btn-clear-history">Limpar histórico</button>
         </div>
       </section>
     </main>

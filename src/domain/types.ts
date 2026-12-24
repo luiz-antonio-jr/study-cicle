@@ -1,4 +1,4 @@
-export type StepName = 'hours' | 'subjects' | 'dashboard';
+export type StepName = 'hours' | 'subjects' | 'dashboard' | 'evolution';
 
 export type DifficultyKey = 'easy' | 'medium' | 'hard';
 
@@ -43,10 +43,105 @@ export interface Subject {
   checklist: ChecklistItem[];
 }
 
+export type SessionCompletionStatus = 'completed' | 'partial' | 'overtime';
+
+export interface StudySession {
+  id: string;
+  subjectId: string;
+  subjectName: string;
+  subjectColor: string;
+  durationSeconds: number;
+  mode: PomodoroMode;
+  status: SessionCompletionStatus;
+  dateKey: string; // Local calendar date 'YYYY-MM-DD'
+  completedAt: string; // ISO 8601 timestamp
+}
+
+export interface DailySubjectBreakdown {
+  subjectId: string;
+  subjectName: string;
+  subjectColor: string;
+  totalSeconds: number;
+  sessionsCount: number;
+}
+
+export type ChartViewMode = 'pie' | 'bar';
+
+export interface PieChartSlice {
+  subjectId: string;
+  subjectName: string;
+  subjectColor: string;
+  totalSeconds: number;
+  sessionsCount: number;
+  percentage: number;
+  startAngleDeg: number;
+  endAngleDeg: number;
+  isFullCircle: boolean;
+  pathData: string;
+}
+
+export interface BarChartDatum {
+  subjectId: string;
+  subjectName: string;
+  subjectColor: string;
+  totalSeconds: number;
+  sessionsCount: number;
+  percentageOfTotal: number;
+  barWidthPercent: number;
+}
+
+export interface DailyStudySummary {
+  dateKey: string;
+  totalSeconds: number;
+  sessionsCount: number;
+  completedPomodoros: number;
+  bySubject: DailySubjectBreakdown[];
+}
+
+export interface WeeklyStudySummary {
+  weekStartKey: string; // Monday 'YYYY-MM-DD'
+  weekEndKey: string; // Sunday 'YYYY-MM-DD'
+  totalSeconds: number;
+  sessionsCount: number;
+  activeDaysCount: number;
+  goalSeconds: number;
+  goalProgressPercent: number;
+}
+
+export type CalendarDayStatus = 'studied' | 'missed' | 'default';
+
+export interface CalendarDayCell {
+  dateKey: string;
+  dayOfMonth: number;
+  inCurrentMonth: boolean;
+  isToday: boolean;
+  totalSeconds: number;
+  sessionsCount: number;
+  intensityLevel: 0 | 1 | 2 | 3 | 4;
+  status: CalendarDayStatus;
+}
+
+export interface CalendarWeekRow {
+  weekStartKey: string;
+  weekEndKey: string;
+  days: CalendarDayCell[]; // Always 7 items (Mon..Sun)
+  summary: WeeklyStudySummary;
+}
+
+export interface MonthlyCalendarGrid {
+  year: number;
+  month: number; // 1..12
+  weeks: CalendarWeekRow[];
+  monthTotalSeconds: number;
+  monthActiveDays: number;
+  monthSessionsCount: number;
+}
+
 export interface AppState {
   step: StepName;
   weeklyHours: number;
   subjects: Subject[];
+  studySessions: StudySession[];
   theme: ThemePreference;
   pomodoroConfig: PomodoroConfig;
 }
