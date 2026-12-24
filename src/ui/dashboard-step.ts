@@ -4,11 +4,13 @@ import {
   getNextSuggestionReasonLabel,
 } from '../domain/cycle';
 import { formatDurationSeconds, formatMinutes, formatMultiplierValue } from '../domain/formatters';
+import { getStudyStreakSummary } from '../domain/history';
 import type { AppState, ReorderDirection } from '../domain/types';
 import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
 import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
+import { renderStreakKpi } from './streak-kpi';
 import {
   bindGridDragReorder,
   createDragHandleButton,
@@ -45,6 +47,7 @@ export function renderDashboardStep(
   el: AppElements,
   state: AppState,
   options: DashboardRenderOptions,
+  todayDateKey: string,
 ): void {
   const calc = calculateCycle(
     state.weeklyHours,
@@ -96,6 +99,17 @@ export function renderDashboardStep(
   );
   el.kpiPomodoroTotal.textContent =
     totalPomodoros === 1 ? '1 pomodoro concluído' : `${totalPomodoros} pomodoros concluídos`;
+
+  const streak = getStudyStreakSummary(state.studySessions, todayDateKey, state.restDays);
+  renderStreakKpi(
+    {
+      card: el.kpiStreakCard,
+      badge: el.kpiStreakBadge,
+      value: el.kpiStreakValue,
+      meta: el.kpiStreakMeta,
+    },
+    streak,
+  );
 
   el.distributionBar.textContent = '';
   el.distributionLegend.textContent = '';

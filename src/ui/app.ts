@@ -16,15 +16,18 @@ import {
   reorderSubjects,
   sanitizeWeight,
 } from '../domain/cycle';
+import { pad2 } from '../domain/formatters';
 import {
   addDaysToDateKey,
   createStudySession,
+  getRestDaysHistoryAnchorDateKey,
   getWeekStartKey,
   MAX_STORED_SESSIONS,
   parseDateKey,
+  pinRestDate,
   shiftYearMonth,
   toggleRestDate,
-  toggleRestWeekday,
+  toggleRestWeekdayWithScope,
   toLocalDateKey,
 } from '../domain/history';
 import type {
@@ -34,6 +37,7 @@ import type {
   ReorderDirection,
   SessionCompletionStatus,
   StepName,
+  WeekdayIndex,
 } from '../domain/types';
 import type { AlarmService } from '../services/alarm';
 import type { NotificationService } from '../services/notifications';
@@ -54,8 +58,9 @@ import {
   type EvolutionViewState,
   renderEvolutionStep,
 } from './evolution-step';
-import { bindHoursStepEvents, renderHoursStep } from './hours-step';
+import { bindHoursStepEvents, renderHoursStep, syncHoursRestWeekdays } from './hours-step';
 import { createPomodoroModalController } from './pomodoro-modal';
+import { createRestWeekdayModalController } from './rest-weekday-modal';
 import { announceReorder, type ReorderFocusTarget, restoreReorderFocus } from './subject-reorder';
 import { bindSubjectsStepEvents, renderSubjectsStep, showSubjectError } from './subjects-step';
 
@@ -286,14 +291,18 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     },
     onRecordStudySession: (params) => {
       const id = recordStudySession(params);
-      if (state.step === 'evolution') {
+      if (state.step === 'dashboard') {
+        renderDashboard();
+      } else if (state.step === 'evolution') {
         renderEvolution();
       }
       return id;
     },
     onAppendStudySession: (sessionId, additionalSeconds) => {
       appendStudySession(sessionId, additionalSeconds);
-      if (state.step === 'evolution') {
+      if (state.step === 'dashboard') {
+        renderDashboard();
+      } else if (state.step === 'evolution') {
         renderEvolution();
       }
     },
@@ -311,6 +320,38 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       state.cycleConfig = getDefaultCycleConfig();
       persist();
       render();
+    },
+  });
+
+  function getCurrentRestHistoryAnchor(todayDateKey: string): string {
+    const visibleMonthStartKey = `${evolutionViewState.year}-${pad2(evolutionViewState.month)}-01`;
+    return getRestDaysHistoryAnchorDateKey(
+      state.studySessions,
+      state.restDays,
+      todayDateKey,
+      state.step === 'evolution' ? visibleMonthStartKey : undefined,
+    );
+  }
+
+  const restWeekdayModal = createRestWeekdayModalController({
+    elements: el,
+    getState: () => state,
+    onConfirm: (weekday, scope) => {
+      const todayDateKey = toLocalDateKey();
+      const anchorDateKey = getCurrentRestHistoryAnchor(todayDateKey);
+      state.restDays = toggleRestWeekdayWithScope(
+        state.restDays,
+        weekday,
+        scope,
+        todayDateKey,
+        anchorDateKey,
+      );
+      persist();
+      if (state.step === 'hours') {
+        syncHoursRestWeekdays(el, state.restDays.weekdays);
+      } else if (state.step === 'evolution') {
+        renderEvolution();
+      }
     },
   });
 
@@ -427,67 +468,72 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     focusTarget?: ChecklistFocusTarget,
     reorderFocus?: ReorderFocusTarget,
   ): void {
-    renderDashboardStep(el, state, {
-      onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
-      openColorPickerSubjectId,
-      onToggleColorPicker: toggleSubjectColorPicker,
-      onUpdateColor: updateSubjectColor,
-      onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'dashboard'),
-      openChecklists: openDashboardChecklists,
-      editingItem: editingDashboardChecklistItem,
-      onToggleChecklistOpen: (subjectId, open) => {
-        if (open) {
-          openDashboardChecklists.add(subjectId);
-        } else {
-          openDashboardChecklists.delete(subjectId);
-        }
-      },
-      onStartChecklistEdit: (subjectId, itemId) => {
-        openDashboardChecklists.add(subjectId);
-        editingDashboardChecklistItem = { subjectId, itemId };
-        renderDashboard({ kind: 'edit-input', subjectId, itemId, idPrefix: 'card' });
-      },
-      onCancelChecklistEdit: (subjectId, itemId) => {
-        editingDashboardChecklistItem = null;
-        renderDashboard({ kind: 'edit-button', subjectId, itemId, idPrefix: 'card' });
-      },
-      checklistCallbacks: {
-        onAdd: (subjectId, text) => {
-          const added = checklistCallbacks.onAdd(subjectId, text);
-          if (!added) {
-            return false;
+    renderDashboardStep(
+      el,
+      state,
+      {
+        onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
+        openColorPickerSubjectId,
+        onToggleColorPicker: toggleSubjectColorPicker,
+        onUpdateColor: updateSubjectColor,
+        onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'dashboard'),
+        openChecklists: openDashboardChecklists,
+        editingItem: editingDashboardChecklistItem,
+        onToggleChecklistOpen: (subjectId, open) => {
+          if (open) {
+            openDashboardChecklists.add(subjectId);
+          } else {
+            openDashboardChecklists.delete(subjectId);
           }
+        },
+        onStartChecklistEdit: (subjectId, itemId) => {
           openDashboardChecklists.add(subjectId);
-          renderDashboard({ kind: 'add-input', subjectId, idPrefix: 'card' });
-          return true;
+          editingDashboardChecklistItem = { subjectId, itemId };
+          renderDashboard({ kind: 'edit-input', subjectId, itemId, idPrefix: 'card' });
         },
-        onToggle: (subjectId, itemId) => {
-          checklistCallbacks.onToggle(subjectId, itemId);
-          renderDashboard({ kind: 'checkbox', subjectId, itemId, idPrefix: 'card' });
-        },
-        onEdit: (subjectId, itemId, text) => {
-          const saved = checklistCallbacks.onEdit(subjectId, itemId, text);
-          if (!saved) {
-            return false;
-          }
+        onCancelChecklistEdit: (subjectId, itemId) => {
           editingDashboardChecklistItem = null;
           renderDashboard({ kind: 'edit-button', subjectId, itemId, idPrefix: 'card' });
-          return true;
         },
-        onRemove: (subjectId, itemId) => {
-          const currentItems = findSubjectById(subjectId)?.checklist ?? [];
-          const nextFocus = getNextFocusAfterRemoval(currentItems, itemId, subjectId, 'card');
-          if (
-            editingDashboardChecklistItem?.subjectId === subjectId &&
-            editingDashboardChecklistItem.itemId === itemId
-          ) {
+        checklistCallbacks: {
+          onAdd: (subjectId, text) => {
+            const added = checklistCallbacks.onAdd(subjectId, text);
+            if (!added) {
+              return false;
+            }
+            openDashboardChecklists.add(subjectId);
+            renderDashboard({ kind: 'add-input', subjectId, idPrefix: 'card' });
+            return true;
+          },
+          onToggle: (subjectId, itemId) => {
+            checklistCallbacks.onToggle(subjectId, itemId);
+            renderDashboard({ kind: 'checkbox', subjectId, itemId, idPrefix: 'card' });
+          },
+          onEdit: (subjectId, itemId, text) => {
+            const saved = checklistCallbacks.onEdit(subjectId, itemId, text);
+            if (!saved) {
+              return false;
+            }
             editingDashboardChecklistItem = null;
-          }
-          checklistCallbacks.onRemove(subjectId, itemId);
-          renderDashboard(nextFocus);
+            renderDashboard({ kind: 'edit-button', subjectId, itemId, idPrefix: 'card' });
+            return true;
+          },
+          onRemove: (subjectId, itemId) => {
+            const currentItems = findSubjectById(subjectId)?.checklist ?? [];
+            const nextFocus = getNextFocusAfterRemoval(currentItems, itemId, subjectId, 'card');
+            if (
+              editingDashboardChecklistItem?.subjectId === subjectId &&
+              editingDashboardChecklistItem.itemId === itemId
+            ) {
+              editingDashboardChecklistItem = null;
+            }
+            checklistCallbacks.onRemove(subjectId, itemId);
+            renderDashboard(nextFocus);
+          },
         },
       },
-    });
+      toLocalDateKey(),
+    );
     restoreChecklistFocus(el.dashboardSubjectsList, focusTarget);
     restoreReorderFocus(el.dashboardSubjectsList, reorderFocus ?? null);
   }
@@ -531,7 +577,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
 
     if (state.step === 'hours') {
-      renderHoursStep(el, state.weeklyHours);
+      renderHoursStep(el, state.weeklyHours, state.restDays.weekdays);
     } else if (state.step === 'subjects') {
       renderSubjects();
     } else if (state.step === 'evolution') {
@@ -676,12 +722,31 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   el.btnHeaderReset.addEventListener('click', showResetConfirmBar, { signal });
   el.btnThemeToggle.addEventListener('click', toggleTheme, { signal });
 
-  bindHoursStepEvents(el, signal, {
-    onSubmitHours: (weeklyHours) => {
-      state.weeklyHours = weeklyHours;
-      setStep('subjects');
+  function handleToggleRestWeekday(weekday: WeekdayIndex): void {
+    const todayDateKey = toLocalDateKey();
+    const anchorDateKey = getCurrentRestHistoryAnchor(todayDateKey);
+    const triggerContainer = state.step === 'hours' ? '#hours-rest-weekdays' : '#evo-rest-weekdays';
+    const triggerEl = root.querySelector(`${triggerContainer} [data-rest-weekday="${weekday}"]`);
+    restWeekdayModal.open({
+      weekday,
+      triggerEl: triggerEl ?? document.activeElement,
+      todayDateKey,
+      anchorDateKey,
+    });
+  }
+
+  bindHoursStepEvents(
+    el,
+    signal,
+    {
+      onSubmitHours: (weeklyHours) => {
+        state.weeklyHours = weeklyHours;
+        setStep('subjects');
+      },
+      onToggleRestWeekday: handleToggleRestWeekday,
     },
-  });
+    () => state.restDays.weekdays,
+  );
 
   bindSubjectsStepEvents(
     el,
@@ -770,8 +835,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       evolutionViewState.scope = 'week';
       renderEvolution();
     },
-    onToggleRestWeekday: (weekday) => {
-      state.restDays = toggleRestWeekday(state.restDays, weekday);
+    onToggleRestWeekday: handleToggleRestWeekday,
+    onPinSelectedRestDay: () => {
+      state.restDays = pinRestDate(state.restDays, evolutionViewState.selectedDateKey);
       persist();
       renderEvolution();
     },
@@ -863,7 +929,8 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       if (
         openColorPickerSubjectId !== null &&
         !cycleConfigModal.isOpen() &&
-        !pomodoroModal.isOpen()
+        !pomodoroModal.isOpen() &&
+        !restWeekdayModal.isOpen()
       ) {
         openColorPickerSubjectId = null;
         if (state.step === 'subjects') {
@@ -948,6 +1015,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   }
 
   cycleConfigModal.bindEvents(signal);
+  restWeekdayModal.bindEvents(signal);
   pomodoroModal.bindEvents(signal);
 
   applyTheme();
@@ -962,6 +1030,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       unlistenTrayToggle = null;
       abortController.abort();
       cycleConfigModal.destroy();
+      restWeekdayModal.destroy();
       pomodoroModal.destroy();
     },
   };

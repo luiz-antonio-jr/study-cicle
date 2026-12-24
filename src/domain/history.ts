@@ -7,8 +7,11 @@ import type {
   MonthlyCalendarGrid,
   PomodoroMode,
   RestDaysConfig,
+  RestWeekdayChangeScope,
   SessionCompletionStatus,
   StudySession,
+  StudyStreakStatus,
+  StudyStreakSummary,
   WeekdayIndex,
   WeeklyStudySummary,
 } from './types';
@@ -112,10 +115,7 @@ export function sanitizeRestDaysConfig(raw: unknown): RestDaysConfig {
       if (!isValidDateKey(item)) {
         continue;
       }
-      const weekday = getWeekdayIndex(item);
-      if (weekday !== null && !weekdaySet.has(weekday)) {
-        dateSet.add(item);
-      }
+      dateSet.add(item);
     }
   }
   const dates = capSortedDateKeys([...dateSet].sort((a, b) => a.localeCompare(b)));
@@ -157,9 +157,7 @@ export function toggleRestWeekday(config: RestDaysConfig, weekday: WeekdayIndex)
     ? config.weekdays.filter((day) => day !== weekday)
     : [...config.weekdays, weekday].sort((a, b) => a - b);
 
-  const nextDates = isEnabled
-    ? [...config.dates]
-    : config.dates.filter((dateKey) => getWeekdayIndex(dateKey) !== weekday);
+  const nextDates = [...config.dates];
 
   const nextExcludedDates = config.excludedDates.filter(
     (dateKey) => getWeekdayIndex(dateKey) !== weekday,
@@ -189,7 +187,7 @@ export function toggleRestDate(config: RestDaysConfig, dateKey: string): RestDay
         [...new Set([...nextExcludedDates, dateKey])].sort((a, b) => a.localeCompare(b)),
       );
     }
-  } else if (!isRecurring) {
+  } else {
     nextDates = capSortedDateKeys(
       [...new Set([...nextDates, dateKey])].sort((a, b) => a.localeCompare(b)),
     );
@@ -197,6 +195,128 @@ export function toggleRestDate(config: RestDaysConfig, dateKey: string): RestDay
 
   return {
     weekdays: [...config.weekdays],
+    dates: nextDates,
+    excludedDates: nextExcludedDates,
+  };
+}
+
+export function pinRestDate(config: RestDaysConfig, dateKey: string): RestDaysConfig {
+  if (!isValidDateKey(dateKey)) {
+    return config;
+  }
+  const nextDates = capSortedDateKeys(
+    [...new Set([...config.dates, dateKey])].sort((a, b) => a.localeCompare(b)),
+  );
+  const nextExcludedDates = config.excludedDates.filter((key) => key !== dateKey);
+
+  return {
+    weekdays: [...config.weekdays],
+    dates: nextDates,
+    excludedDates: nextExcludedDates,
+  };
+}
+
+export function getRestWeekdayOccurrencesBefore(
+  weekday: WeekdayIndex,
+  startDateKey: string,
+  endExclusiveDateKey: string,
+): string[] {
+  const startWeekday = getWeekdayIndex(startDateKey);
+  if (startWeekday === null || !isValidDateKey(endExclusiveDateKey)) {
+    return [];
+  }
+  if (startDateKey >= endExclusiveDateKey) {
+    return [];
+  }
+  const offset = (weekday - startWeekday + 7) % 7;
+  let cursor = addDaysToDateKey(startDateKey, offset);
+  const occurrences: string[] = [];
+  while (cursor < endExclusiveDateKey) {
+    occurrences.push(cursor);
+    cursor = addDaysToDateKey(cursor, 7);
+  }
+  return occurrences;
+}
+
+export function getRestDaysHistoryAnchorDateKey(
+  sessions: readonly StudySession[],
+  restDays: RestDaysConfig,
+  todayDateKey: string,
+  visibleMonthStartKey?: string,
+): string {
+  let earliest = addDaysToDateKey(todayDateKey, -365);
+
+  const visibleAnchor = visibleMonthStartKey
+    ? getWeekStartKey(visibleMonthStartKey)
+    : getWeekStartKey(todayDateKey);
+  if (isValidDateKey(visibleAnchor) && visibleAnchor < earliest) {
+    earliest = visibleAnchor;
+  }
+
+  for (const session of sessions) {
+    if (isValidDateKey(session.dateKey) && session.dateKey < earliest) {
+      earliest = session.dateKey;
+    }
+  }
+  for (const dateKey of restDays.dates) {
+    if (isValidDateKey(dateKey) && dateKey < earliest) {
+      earliest = dateKey;
+    }
+  }
+  for (const dateKey of restDays.excludedDates) {
+    if (isValidDateKey(dateKey) && dateKey < earliest) {
+      earliest = dateKey;
+    }
+  }
+
+  return getWeekStartKey(earliest);
+}
+
+export function toggleRestWeekdayWithScope(
+  config: RestDaysConfig,
+  weekday: WeekdayIndex,
+  scope: RestWeekdayChangeScope,
+  todayDateKey: string,
+  anchorDateKey: string,
+): RestDaysConfig {
+  if (scope === 'all') {
+    return toggleRestWeekday(config, weekday);
+  }
+
+  const isEnabled = config.weekdays.includes(weekday);
+  const pastDates = getRestWeekdayOccurrencesBefore(weekday, anchorDateKey, todayDateKey);
+
+  if (isEnabled) {
+    const excludedSet = new Set(config.excludedDates);
+    const preservedPastDates = pastDates.filter((dateKey) => !excludedSet.has(dateKey));
+    const nextWeekdays = config.weekdays.filter((day) => day !== weekday);
+    const nextDates = capSortedDateKeys(
+      [...new Set([...config.dates, ...preservedPastDates])].sort((a, b) => a.localeCompare(b)),
+    );
+    const nextExcludedDates = config.excludedDates.filter(
+      (dateKey) => getWeekdayIndex(dateKey) !== weekday,
+    );
+
+    return {
+      weekdays: nextWeekdays,
+      dates: nextDates,
+      excludedDates: nextExcludedDates,
+    };
+  }
+
+  const dateSet = new Set(config.dates);
+  const excludedPastDates = pastDates.filter((dateKey) => !dateSet.has(dateKey));
+  const nextWeekdays = [...config.weekdays, weekday].sort((a, b) => a - b);
+  const nextDates = [...config.dates];
+  const baseExcluded = config.excludedDates.filter(
+    (dateKey) => getWeekdayIndex(dateKey) !== weekday,
+  );
+  const nextExcludedDates = capSortedDateKeys(
+    [...new Set([...baseExcluded, ...excludedPastDates])].sort((a, b) => a.localeCompare(b)),
+  );
+
+  return {
+    weekdays: nextWeekdays,
     dates: nextDates,
     excludedDates: nextExcludedDates,
   };
@@ -225,9 +345,8 @@ export function getWeekStartKey(dateKey: string): string {
     return dateKey;
   }
   const utc = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-  // Convert Sunday=0..Saturday=6 into Monday=0..Sunday=6
-  const mondayOffset = (utc.getUTCDay() + 6) % 7;
-  return addDaysToDateKey(dateKey, -mondayOffset);
+  // Start weeks on Sunday (Sunday=0..Saturday=6)
+  return addDaysToDateKey(dateKey, -utc.getUTCDay());
 }
 
 export function getWeekEndKey(weekStartKey: string): string {
@@ -678,36 +797,158 @@ export function getSessionsForWeek(
   return filtered;
 }
 
+function areAllDaysBetweenRest(
+  prevDateKey: string,
+  nextDateKey: string,
+  restDays: RestDaysConfig,
+): boolean {
+  let cursor = addDaysToDateKey(prevDateKey, 1);
+  if (cursor >= nextDateKey) {
+    return true;
+  }
+  if (restDays.weekdays.length === 7) {
+    return !restDays.excludedDates.some(
+      (dateKey) => dateKey > prevDateKey && dateKey < nextDateKey,
+    );
+  }
+  while (cursor < nextDateKey) {
+    if (!isRestDay(cursor, restDays)) {
+      return false;
+    }
+    cursor = addDaysToDateKey(cursor, 1);
+  }
+  return true;
+}
+
+function getStudiedDateKeysUpTo(
+  dailyMap: Map<string, DailyStudySummary>,
+  todayDateKey: string,
+): string[] {
+  const keys: string[] = [];
+  for (const [key, summary] of dailyMap.entries()) {
+    if (key <= todayDateKey && summary.totalSeconds > 0) {
+      keys.push(key);
+    }
+  }
+  keys.sort((a, b) => a.localeCompare(b));
+  return keys;
+}
+
+function computeCurrentStreakFromDailyMap(
+  dailyMap: Map<string, DailyStudySummary>,
+  todayDateKey: string,
+  restDays: RestDaysConfig,
+): number {
+  const studiedKeys = getStudiedDateKeysUpTo(dailyMap, todayDateKey);
+  if (studiedKeys.length === 0) {
+    return 0;
+  }
+
+  let streak = 0;
+  let nextDateKey = todayDateKey;
+  let idx = studiedKeys.length - 1;
+
+  if (studiedKeys[idx] === todayDateKey) {
+    streak = 1;
+    idx -= 1;
+  } else {
+    const latest = studiedKeys[idx];
+    if (!latest || !areAllDaysBetweenRest(latest, todayDateKey, restDays)) {
+      return 0;
+    }
+    streak = 1;
+    nextDateKey = latest;
+    idx -= 1;
+  }
+
+  while (idx >= 0) {
+    const prevDateKey = studiedKeys[idx];
+    if (!prevDateKey || !areAllDaysBetweenRest(prevDateKey, nextDateKey, restDays)) {
+      break;
+    }
+    streak += 1;
+    nextDateKey = prevDateKey;
+    idx -= 1;
+  }
+
+  return streak;
+}
+
+function computeLongestStreakFromDailyMap(
+  dailyMap: Map<string, DailyStudySummary>,
+  todayDateKey: string,
+  restDays: RestDaysConfig,
+): number {
+  const studiedKeys = getStudiedDateKeysUpTo(dailyMap, todayDateKey);
+  if (studiedKeys.length === 0) {
+    return 0;
+  }
+
+  let longest = 1;
+  let current = 1;
+  for (let i = 1; i < studiedKeys.length; i += 1) {
+    const prev = studiedKeys[i - 1];
+    const next = studiedKeys[i];
+    if (prev && next && areAllDaysBetweenRest(prev, next, restDays)) {
+      current += 1;
+      if (current > longest) {
+        longest = current;
+      }
+    } else {
+      current = 1;
+    }
+  }
+  return longest;
+}
+
 export function getStudyStreakDays(
   sessions: readonly StudySession[],
   todayDateKey: string,
   restDays: RestDaysConfig = getDefaultRestDaysConfig(),
 ): number {
   const dailyMap = getDailyStudyMap(sessions);
-  if (dailyMap.size === 0) {
-    return 0;
+  return computeCurrentStreakFromDailyMap(dailyMap, todayDateKey, restDays);
+}
+
+export function getLongestStudyStreakDays(
+  sessions: readonly StudySession[],
+  todayDateKey: string,
+  restDays: RestDaysConfig = getDefaultRestDaysConfig(),
+): number {
+  const dailyMap = getDailyStudyMap(sessions);
+  return computeLongestStreakFromDailyMap(dailyMap, todayDateKey, restDays);
+}
+
+export function getStudyStreakSummary(
+  sessions: readonly StudySession[],
+  todayDateKey: string,
+  restDays: RestDaysConfig = getDefaultRestDaysConfig(),
+): StudyStreakSummary {
+  const dailyMap = getDailyStudyMap(sessions);
+  const studiedToday = (dailyMap.get(todayDateKey)?.totalSeconds ?? 0) > 0;
+  const isTodayRestDay = isRestDay(todayDateKey, restDays);
+  const currentDays = computeCurrentStreakFromDailyMap(dailyMap, todayDateKey, restDays);
+  const longestDays = Math.max(
+    currentDays,
+    computeLongestStreakFromDailyMap(dailyMap, todayDateKey, restDays),
+  );
+
+  let status: StudyStreakStatus;
+  if (studiedToday) {
+    status = 'active-today';
+  } else if (currentDays > 0 && isTodayRestDay) {
+    status = 'rest-day';
+  } else if (currentDays > 0) {
+    status = 'at-risk';
+  } else {
+    status = 'inactive';
   }
 
-  let earliestDateKey = todayDateKey;
-  for (const key of dailyMap.keys()) {
-    if (key < earliestDateKey) {
-      earliestDateKey = key;
-    }
-  }
-
-  const hasStudy = (key: string): boolean => (dailyMap.get(key)?.totalSeconds ?? 0) > 0;
-  let cursor = hasStudy(todayDateKey) ? todayDateKey : addDaysToDateKey(todayDateKey, -1);
-
-  let streak = 0;
-  while (cursor >= earliestDateKey) {
-    if (hasStudy(cursor)) {
-      streak += 1;
-      cursor = addDaysToDateKey(cursor, -1);
-    } else if (isRestDay(cursor, restDays)) {
-      cursor = addDaysToDateKey(cursor, -1);
-    } else {
-      break;
-    }
-  }
-  return streak;
+  return {
+    currentDays,
+    longestDays,
+    studiedToday,
+    isTodayRestDay,
+    status,
+  };
 }

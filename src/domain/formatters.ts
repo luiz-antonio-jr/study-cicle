@@ -39,7 +39,7 @@ export function formatOvertimeClock(totalSeconds: number): string {
   return `+${formatClock(totalSeconds)}`;
 }
 
-export const WEEKDAY_LABELS_SHORT = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as const;
+export const WEEKDAY_LABELS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
 
 const MONTH_NAMES_TITLE = [
   'Janeiro',

@@ -119,6 +119,27 @@
             </p>
             <p class="error-text hidden" id="hours-error" role="alert"></p>
 
+            <div class="hours-rest-section">
+              <div class="hours-rest-header">
+                <span class="hours-rest-title" id="hours-rest-weekdays-label">Dias de folga fixos</span>
+                <span class="hours-rest-optional">Opcional</span>
+              </div>
+              <div class="calendar-rest-config hours-rest-config">
+                <div class="rest-weekday-group" id="hours-rest-weekdays" role="group" aria-labelledby="hours-rest-weekdays-label">
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="6" aria-pressed="false" aria-label="Folgar aos domingos">Dom</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="0" aria-pressed="false" aria-label="Folgar às segundas-feiras">Seg</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="1" aria-pressed="false" aria-label="Folgar às terças-feiras">Ter</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="2" aria-pressed="false" aria-label="Folgar às quartas-feiras">Qua</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="3" aria-pressed="false" aria-label="Folgar às quintas-feiras">Qui</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="4" aria-pressed="false" aria-label="Folgar às sextas-feiras">Sex</button>
+                  <button type="button" class="rest-weekday-btn" data-rest-weekday="5" aria-pressed="false" aria-label="Folgar aos sábados">Sáb</button>
+                </div>
+              </div>
+              <p class="helper-text hours-rest-hint" id="hours-rest-hint">
+                Dias de folga não quebram sua sequência de estudos. Você também pode ajustar na tela de Evolução.
+              </p>
+            </div>
+
             <div class="card-footer-actions single-end">
               <button type="submit" class="btn btn-primary btn-lg">
                 Continuar para matérias
@@ -287,6 +308,22 @@
             <div class="kpi-value" id="kpi-subject-count">0</div>
             <div class="kpi-meta" id="kpi-pomodoro-total">0 pomodoros concluídos</div>
           </article>
+
+          <article class="kpi-card kpi-card--streak" id="kpi-streak-card" data-streak-status="inactive">
+            <div class="kpi-header">
+              <span class="kpi-label kpi-label-with-icon">
+                <span class="streak-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+                  </svg>
+                </span>
+                Sequência
+              </span>
+              <span class="kpi-badge kpi-streak-badge hidden" id="kpi-streak-badge"></span>
+            </div>
+            <div class="kpi-value kpi-streak-value" id="kpi-streak-value">0 dias</div>
+            <div class="kpi-meta" id="kpi-streak-meta">Estude hoje para começar</div>
+          </article>
         </div>
 
         <!-- Distribution bar -->
@@ -374,7 +411,23 @@
               <span class="kpi-label">No mês exibido</span>
             </div>
             <div class="kpi-value" id="evo-kpi-month">0min</div>
-            <div class="kpi-meta" id="evo-kpi-month-meta">0 dias ativos • sequência de 0 dias</div>
+            <div class="kpi-meta" id="evo-kpi-month-meta">0 dias ativos • 0 sessões</div>
+          </article>
+
+          <article class="kpi-card kpi-card--streak" id="evo-kpi-streak-card" data-streak-status="inactive">
+            <div class="kpi-header">
+              <span class="kpi-label kpi-label-with-icon">
+                <span class="streak-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+                  </svg>
+                </span>
+                Sequência
+              </span>
+              <span class="kpi-badge kpi-streak-badge hidden" id="evo-kpi-streak-badge"></span>
+            </div>
+            <div class="kpi-value kpi-streak-value" id="evo-kpi-streak-value">0 dias</div>
+            <div class="kpi-meta" id="evo-kpi-streak-meta">Estude hoje para começar</div>
           </article>
         </div>
 
@@ -392,13 +445,13 @@
           <div class="calendar-rest-config">
             <span class="calendar-rest-label" id="evo-rest-weekdays-label">Dias de folga fixos:</span>
             <div class="rest-weekday-group" id="evo-rest-weekdays" role="group" aria-labelledby="evo-rest-weekdays-label">
+              <button type="button" class="rest-weekday-btn" data-rest-weekday="6" aria-pressed="false" aria-label="Folgar aos domingos">Dom</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="0" aria-pressed="false" aria-label="Folgar às segundas-feiras">Seg</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="1" aria-pressed="false" aria-label="Folgar às terças-feiras">Ter</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="2" aria-pressed="false" aria-label="Folgar às quartas-feiras">Qua</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="3" aria-pressed="false" aria-label="Folgar às quintas-feiras">Qui</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="4" aria-pressed="false" aria-label="Folgar às sextas-feiras">Sex</button>
               <button type="button" class="rest-weekday-btn" data-rest-weekday="5" aria-pressed="false" aria-label="Folgar aos sábados">Sáb</button>
-              <button type="button" class="rest-weekday-btn" data-rest-weekday="6" aria-pressed="false" aria-label="Folgar aos domingos">Dom</button>
             </div>
           </div>
 
@@ -450,7 +503,10 @@
                 <span class="evo-rest-badge hidden" id="evo-selected-day-rest-badge">Dia de folga</span>
                 <span class="evo-day-rest-hint" id="evo-selected-day-rest-hint"></span>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm evo-rest-toggle-btn" id="btn-evo-toggle-rest-day" aria-pressed="false">Marcar como folga</button>
+              <div class="evo-day-rest-actions">
+                <button type="button" class="btn btn-secondary btn-sm evo-rest-pin-btn hidden" id="btn-evo-pin-rest-day">Fixar folga deste dia</button>
+                <button type="button" class="btn btn-secondary btn-sm evo-rest-toggle-btn" id="btn-evo-toggle-rest-day" aria-pressed="false">Marcar como folga</button>
+              </div>
             </div>
             <div id="evo-selected-day-content" class="evo-selected-day-content"></div>
           </article>
@@ -708,6 +764,36 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- REST WEEKDAY CHANGE MODAL -->
+  <div class="modal-backdrop hidden" id="rest-weekday-modal" role="dialog" aria-modal="true" aria-labelledby="rest-weekday-modal-title" aria-describedby="rest-weekday-modal-desc">
+    <div class="rest-weekday-dialog">
+      <div class="cycle-config-header">
+        <div>
+          <h2 id="rest-weekday-modal-title" class="cycle-config-title">Alterar folga fixa semanal</h2>
+          <p id="rest-weekday-modal-desc" class="cycle-config-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-rest-weekday" aria-label="Fechar janela de confirmação de folga" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="rest-weekday-warning" id="rest-weekday-warning" role="note">
+        <strong id="rest-weekday-warning-title"></strong>
+        <p id="rest-weekday-impact" class="rest-weekday-impact hidden"></p>
+        <p id="rest-weekday-note" class="rest-weekday-note"></p>
+      </div>
+
+      <div class="rest-weekday-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-rest-weekday">Cancelar</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-rest-weekday-all">Remover de todos os dias</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-rest-weekday-future-only">Manter anteriores</button>
+      </div>
     </div>
   </div>
 

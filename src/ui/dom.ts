@@ -24,6 +24,8 @@ export interface AppElements {
   weeklyHoursInput: HTMLInputElement;
   hoursError: HTMLElement;
   presetChips: NodeListOf<HTMLButtonElement>;
+  hoursRestWeekdayButtons: NodeListOf<HTMLButtonElement>;
+  hoursRestHint: HTMLElement;
 
   // Step 2
   setupHoursDisplay: HTMLElement;
@@ -54,6 +56,10 @@ export interface AppElements {
   kpiStudiedBar: HTMLElement;
   kpiSubjectCount: HTMLElement;
   kpiPomodoroTotal: HTMLElement;
+  kpiStreakCard: HTMLElement;
+  kpiStreakBadge: HTMLElement;
+  kpiStreakValue: HTMLElement;
+  kpiStreakMeta: HTMLElement;
   distributionBar: HTMLElement;
   distributionLegend: HTMLElement;
   btnDashboardCycleConfig: HTMLButtonElement;
@@ -77,6 +83,10 @@ export interface AppElements {
   evoKpiWeekBar: HTMLElement;
   evoKpiMonth: HTMLElement;
   evoKpiMonthMeta: HTMLElement;
+  evoKpiStreakCard: HTMLElement;
+  evoKpiStreakBadge: HTMLElement;
+  evoKpiStreakValue: HTMLElement;
+  evoKpiStreakMeta: HTMLElement;
   btnEvoPrevMonth: HTMLButtonElement;
   evoCalendarMonthLabel: HTMLElement;
   btnEvoNextMonth: HTMLButtonElement;
@@ -88,6 +98,7 @@ export interface AppElements {
   evoDayRestBar: HTMLElement;
   evoSelectedDayRestBadge: HTMLElement;
   evoSelectedDayRestHint: HTMLElement;
+  btnEvoPinRestDay: HTMLButtonElement;
   btnEvoToggleRestDay: HTMLButtonElement;
   evoSelectedDayContent: HTMLElement;
   btnEvoDetailPrev: HTMLButtonElement;
@@ -166,6 +177,18 @@ export interface AppElements {
   btnResetCycleConfig: HTMLButtonElement;
   btnCancelCycleConfig: HTMLButtonElement;
   btnApplyCycleConfig: HTMLButtonElement;
+
+  // Rest Weekday Confirmation Modal
+  restWeekdayModal: HTMLElement;
+  restWeekdayModalTitle: HTMLElement;
+  restWeekdayModalDesc: HTMLElement;
+  btnCloseRestWeekday: HTMLButtonElement;
+  restWeekdayWarningTitle: HTMLElement;
+  restWeekdayImpact: HTMLElement;
+  restWeekdayNote: HTMLElement;
+  btnCancelRestWeekday: HTMLButtonElement;
+  btnRestWeekdayAll: HTMLButtonElement;
+  btnRestWeekdayFutureOnly: HTMLButtonElement;
 }
 
 function getById<T extends Element>(root: ParentNode, id: string): T {
@@ -214,6 +237,10 @@ export function queryAppElements(root: Document = document): AppElements {
     weeklyHoursInput: getById<HTMLInputElement>(root, 'weekly-hours-input'),
     hoursError: getById<HTMLElement>(root, 'hours-error'),
     presetChips: root.querySelectorAll<HTMLButtonElement>('[data-hours-preset]'),
+    hoursRestWeekdayButtons: root.querySelectorAll<HTMLButtonElement>(
+      '#hours-rest-weekdays [data-rest-weekday]',
+    ),
+    hoursRestHint: getById<HTMLElement>(root, 'hours-rest-hint'),
 
     setupHoursDisplay: getById<HTMLElement>(root, 'setup-hours-display'),
     btnChangeHours: getById<HTMLButtonElement>(root, 'btn-change-hours'),
@@ -244,6 +271,10 @@ export function queryAppElements(root: Document = document): AppElements {
     kpiStudiedBar: getById<HTMLElement>(root, 'kpi-studied-bar'),
     kpiSubjectCount: getById<HTMLElement>(root, 'kpi-subject-count'),
     kpiPomodoroTotal: getById<HTMLElement>(root, 'kpi-pomodoro-total'),
+    kpiStreakCard: getById<HTMLElement>(root, 'kpi-streak-card'),
+    kpiStreakBadge: getById<HTMLElement>(root, 'kpi-streak-badge'),
+    kpiStreakValue: getById<HTMLElement>(root, 'kpi-streak-value'),
+    kpiStreakMeta: getById<HTMLElement>(root, 'kpi-streak-meta'),
     distributionBar: getById<HTMLElement>(root, 'distribution-bar'),
     distributionLegend: getById<HTMLElement>(root, 'distribution-legend'),
     btnDashboardCycleConfig: getById<HTMLButtonElement>(root, 'btn-dashboard-cycle-config'),
@@ -266,17 +297,24 @@ export function queryAppElements(root: Document = document): AppElements {
     evoKpiWeekBar: getById<HTMLElement>(root, 'evo-kpi-week-bar'),
     evoKpiMonth: getById<HTMLElement>(root, 'evo-kpi-month'),
     evoKpiMonthMeta: getById<HTMLElement>(root, 'evo-kpi-month-meta'),
+    evoKpiStreakCard: getById<HTMLElement>(root, 'evo-kpi-streak-card'),
+    evoKpiStreakBadge: getById<HTMLElement>(root, 'evo-kpi-streak-badge'),
+    evoKpiStreakValue: getById<HTMLElement>(root, 'evo-kpi-streak-value'),
+    evoKpiStreakMeta: getById<HTMLElement>(root, 'evo-kpi-streak-meta'),
     btnEvoPrevMonth: getById<HTMLButtonElement>(root, 'btn-evo-prev-month'),
     evoCalendarMonthLabel: getById<HTMLElement>(root, 'evo-calendar-month-label'),
     btnEvoNextMonth: getById<HTMLButtonElement>(root, 'btn-evo-next-month'),
     btnEvoToday: getById<HTMLButtonElement>(root, 'btn-evo-today'),
-    evoRestWeekdayButtons: root.querySelectorAll<HTMLButtonElement>('[data-rest-weekday]'),
+    evoRestWeekdayButtons: root.querySelectorAll<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday]',
+    ),
     evoCalendarGrid: getById<HTMLElement>(root, 'evo-calendar-grid'),
     evoSelectedDayTitle: getById<HTMLElement>(root, 'evo-selected-day-title'),
     evoSelectedDayTotal: getById<HTMLElement>(root, 'evo-selected-day-total'),
     evoDayRestBar: getById<HTMLElement>(root, 'evo-day-rest-bar'),
     evoSelectedDayRestBadge: getById<HTMLElement>(root, 'evo-selected-day-rest-badge'),
     evoSelectedDayRestHint: getById<HTMLElement>(root, 'evo-selected-day-rest-hint'),
+    btnEvoPinRestDay: getById<HTMLButtonElement>(root, 'btn-evo-pin-rest-day'),
     btnEvoToggleRestDay: getById<HTMLButtonElement>(root, 'btn-evo-toggle-rest-day'),
     evoSelectedDayContent: getById<HTMLElement>(root, 'evo-selected-day-content'),
     btnEvoDetailPrev: getById<HTMLButtonElement>(root, 'btn-evo-detail-prev'),
@@ -353,5 +391,16 @@ export function queryAppElements(root: Document = document): AppElements {
     btnResetCycleConfig: getById<HTMLButtonElement>(root, 'btn-reset-cycle-config'),
     btnCancelCycleConfig: getById<HTMLButtonElement>(root, 'btn-cancel-cycle-config'),
     btnApplyCycleConfig: getById<HTMLButtonElement>(root, 'btn-apply-cycle-config'),
+
+    restWeekdayModal: getById<HTMLElement>(root, 'rest-weekday-modal'),
+    restWeekdayModalTitle: getById<HTMLElement>(root, 'rest-weekday-modal-title'),
+    restWeekdayModalDesc: getById<HTMLElement>(root, 'rest-weekday-modal-desc'),
+    btnCloseRestWeekday: getById<HTMLButtonElement>(root, 'btn-close-rest-weekday'),
+    restWeekdayWarningTitle: getById<HTMLElement>(root, 'rest-weekday-warning-title'),
+    restWeekdayImpact: getById<HTMLElement>(root, 'rest-weekday-impact'),
+    restWeekdayNote: getById<HTMLElement>(root, 'rest-weekday-note'),
+    btnCancelRestWeekday: getById<HTMLButtonElement>(root, 'btn-cancel-rest-weekday'),
+    btnRestWeekdayAll: getById<HTMLButtonElement>(root, 'btn-rest-weekday-all'),
+    btnRestWeekdayFutureOnly: getById<HTMLButtonElement>(root, 'btn-rest-weekday-future-only'),
   };
 }

@@ -21,6 +21,12 @@ function getRequiredElement<T extends Element>(selector: string): T {
   return el;
 }
 
+function toggleWeekdayWithModal(selector: string, scope: 'all' | 'future-only' = 'all'): void {
+  getRequiredElement<HTMLButtonElement>(selector).click();
+  const confirmId = scope === 'all' ? '#btn-rest-weekday-all' : '#btn-rest-weekday-future-only';
+  getRequiredElement<HTMLButtonElement>(confirmId).click();
+}
+
 describe('app integration flows', () => {
   let app: AppController | null = null;
   const bodyMarkup = loadIndexBodyMarkup();
@@ -1107,9 +1113,16 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#evo-kpi-today-meta').textContent).toBe('2 sessões');
     expect(getRequiredElement('#evo-kpi-week').textContent).toBe('1min');
 
-    // Calendar shows 8 columns (7 weekday headers + 1 Semana header) and weekly total
-    expect(document.querySelectorAll('.calendar-weekday-header')).toHaveLength(7);
+    // Calendar shows 8 columns (7 weekday headers starting on Sunday + 1 Semana header) and weekly total
+    const weekdayHeaders = [...document.querySelectorAll('.calendar-weekday-header')].map(
+      (node) => node.textContent,
+    );
+    expect(weekdayHeaders).toEqual(['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
     expect(document.querySelectorAll('.calendar-week-header')).toHaveLength(1);
+    const evoRestLabels = [
+      ...document.querySelectorAll('#evo-rest-weekdays .rest-weekday-btn'),
+    ].map((node) => node.textContent);
+    expect(evoRestLabels).toEqual(['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
     expect(
       getRequiredElement('.calendar-day-btn.is-today .calendar-day-duration').textContent,
     ).toBe('1m');
@@ -1126,7 +1139,7 @@ describe('app integration flows', () => {
         'data-day-status',
       ),
     ).toBe('default');
-    const todayWeekStart = '2025-12-29'; // 2026-01-01 is Thursday
+    const todayWeekStart = '2025-12-28'; // 2026-01-01 is Thursday (Sun-start week)
     const weekCell = getRequiredElement(
       `.calendar-week-total[data-week-start="${todayWeekStart}"]`,
     );
@@ -1386,7 +1399,7 @@ describe('app integration flows', () => {
             dateKey: '2026-01-01',
             completedAt: '2026-01-01T11:00:00.000Z',
           },
-          // Earlier week (2026-01-12 .. 2026-01-18): 1 subject -> pie has <circle>
+          // Earlier week (2026-01-11 .. 2026-01-17): 1 subject -> pie has <circle>
           {
             id: 's-jan-14',
             subjectId: 'phys',
@@ -1438,17 +1451,17 @@ describe('app integration flows', () => {
     ).toHaveLength(2);
     expect(getRequiredElement('#evo-period-total').textContent).toBe('1h 30min');
 
-    // Click week cell for 2026-01-12..2026-01-18 -> left card becomes week detail, right card defaults to month
+    // Click week cell for 2026-01-11..2026-01-17 -> left card becomes week detail, right card defaults to month
     const weekBtn = getRequiredElement<HTMLButtonElement>(
-      '.calendar-week-total[data-week-start="2026-01-12"]',
+      '.calendar-week-total[data-week-start="2026-01-11"]',
     );
     weekBtn.click();
     expect(
-      getRequiredElement('.calendar-week-total[data-week-start="2026-01-12"]').getAttribute(
+      getRequiredElement('.calendar-week-total[data-week-start="2026-01-11"]').getAttribute(
         'aria-pressed',
       ),
     ).toBe('true');
-    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 11/01 – 17/01');
     expect(getRequiredElement('#evo-selected-day-total').textContent).toBe('1h 30min');
     // Left card preserves user's chosen 'bar' mode until switched back to 'pie'
     expect(
@@ -1485,7 +1498,7 @@ describe('app integration flows', () => {
 
     // Semana option on right card remains clickable and scopes to selected week
     getRequiredElement<HTMLButtonElement>('[data-evo-scope="week"]').click();
-    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 12/01 – 18/01');
+    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 11/01 – 17/01');
     expect(getRequiredElement('#evo-period-total').textContent).toBe('1h 30min');
 
     // Clicking a day switches left card back to day detail and defaults right card back to Semana
@@ -1493,7 +1506,7 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
     expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Sessões do dia');
     expect(getRequiredElement('[data-evo-scope="week"]').getAttribute('aria-pressed')).toBe('true');
-    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 29/12 – 04/01');
+    expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 28/12 – 03/01');
 
     // Quick navigation buttons step by 1 day in day mode and 1 week in week mode
     getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
@@ -1502,15 +1515,15 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
 
     getRequiredElement<HTMLButtonElement>(
-      '.calendar-week-total[data-week-start="2026-01-12"]',
+      '.calendar-week-total[data-week-start="2026-01-11"]',
     ).click();
     expect(getRequiredElement('#btn-evo-detail-prev').getAttribute('aria-label')).toBe(
       'Semana anterior',
     );
     getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
-    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 19/01 – 25/01');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 18/01 – 24/01');
     getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
-    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 11/01 – 17/01');
   });
 
   it('validates custom cycle multipliers/weights, applies recalculation across views, restores defaults, and persists', () => {
@@ -2259,13 +2272,18 @@ describe('app integration flows', () => {
         'data-day-status',
       ),
     ).toBe('missed');
-    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 1 dia');
+    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toBe('1 dia ativo • 1 sessão');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('1 dia');
 
-    // Toggle Tue (1) and Wed (2) as recurring rest days
-    const tueBtn = getRequiredElement<HTMLButtonElement>('[data-rest-weekday="1"]');
-    const wedBtn = getRequiredElement<HTMLButtonElement>('[data-rest-weekday="2"]');
-    tueBtn.click();
-    wedBtn.click();
+    // Toggle Tue (1) and Wed (2) as recurring rest days (applying to all days via modal)
+    const tueBtn = getRequiredElement<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday="1"]',
+    );
+    const wedBtn = getRequiredElement<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday="2"]',
+    );
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="1"]', 'all');
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="2"]', 'all');
 
     expect(tueBtn.getAttribute('aria-pressed')).toBe('true');
     expect(tueBtn.classList.contains('active')).toBe(true);
@@ -2278,7 +2296,7 @@ describe('app integration flows', () => {
 
     const wedCell = getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]');
     expect(wedCell.getAttribute('data-day-status')).toBe('rest');
-    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 2 dias');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
 
     // Persisted and restored on reload
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -2292,14 +2310,18 @@ describe('app integration flows', () => {
     document.body.innerHTML = bodyMarkup;
     app = createApp({ alarmService });
 
-    expect(getRequiredElement('[data-rest-weekday="1"]').getAttribute('aria-pressed')).toBe('true');
-    expect(getRequiredElement('[data-rest-weekday="2"]').getAttribute('aria-pressed')).toBe('true');
+    expect(
+      getRequiredElement('#evo-rest-weekdays [data-rest-weekday="1"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      getRequiredElement('#evo-rest-weekdays [data-rest-weekday="2"]').getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(
       getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
         'data-day-status',
       ),
     ).toBe('rest');
-    expect(getRequiredElement('#evo-kpi-month-meta').textContent).toContain('sequência de 2 dias');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
   });
 
   it('toggles specific rest dates, excludes recurring occurrences, and hides rest bar in week mode', () => {
@@ -2390,9 +2412,297 @@ describe('app integration flows', () => {
 
     // Selecting a week hides the day rest bar
     getRequiredElement<HTMLButtonElement>(
-      '.calendar-week-total[data-week-start="2025-12-29"]',
+      '.calendar-week-total[data-week-start="2025-12-28"]',
     ).click();
     expect(getRequiredElement('#evo-day-rest-bar').classList.contains('hidden')).toBe(true);
+  });
+
+  it('preserves specific rest dates independently when toggling recurring weekdays on and off', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        restDays: { weekdays: [], dates: [], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const sundayDayBtn = getRequiredElement<HTMLButtonElement>(
+      '.calendar-day-btn[data-date-key="2025-12-28"]',
+    );
+    const toggleDayBtn = getRequiredElement<HTMLButtonElement>('#btn-evo-toggle-rest-day');
+    const hint = getRequiredElement('#evo-selected-day-rest-hint');
+
+    // 1. Mark specific Sunday 2025-12-28 as rest
+    sundayDayBtn.click();
+    toggleDayBtn.click();
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(hint.textContent).toBe('Folga marcada para esta data');
+
+    // 2. Enable recurring Sunday -> both 2025-12-28 and 2025-12-21 (in December grid) are rest
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-21"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(hint.textContent).toBe('Folga individual (prioritária sobre a semanal)');
+
+    // 3. Disable recurring Sunday -> specific Sunday stays rest, other Sunday reverts
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(hint.textContent).toBe('Folga marcada para esta data');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-21"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+
+    // 4. Enable recurring Sunday again and explicitly remove 2025-12-28 -> becomes missed and stays missed when recurring is disabled
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    toggleDayBtn.click();
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    expect(hint.textContent).toBe('Folga semanal removida nesta data');
+
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+
+    // 5. Order independence: enable recurring Sunday -> unmark 2025-12-28 -> re-mark 2025-12-28 -> disable recurring Sunday
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    toggleDayBtn.click();
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+    toggleDayBtn.click();
+    expect(hint.textContent).toBe('Folga individual (prioritária sobre a semanal)');
+
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(hint.textContent).toBe('Folga marcada para esta data');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-21"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+  });
+
+  it('pins a recurring rest day as individual and handles rest-weekday confirmation modal choices and streak warnings', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'evolution',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        // System clock is Thu 2026-01-01; studied Mon 2025-12-29 & Thu 2026-01-01
+        studySessions: [
+          {
+            id: 's-mon',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-29',
+            completedAt: '2025-12-29T10:00:00.000Z',
+          },
+          {
+            id: 's-thu',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T10:00:00.000Z',
+          },
+        ],
+        restDays: { weekdays: [1, 2], dates: [], excludedDates: [] }, // Tue & Wed recurring
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
+
+    // 1. Select recurring Tuesday 2025-12-30 -> pin button is visible; click it to promote to individual
+    getRequiredElement<HTMLButtonElement>('.calendar-day-btn[data-date-key="2025-12-30"]').click();
+    const pinBtn = getRequiredElement<HTMLButtonElement>('#btn-evo-pin-rest-day');
+    expect(pinBtn.classList.contains('hidden')).toBe(false);
+    pinBtn.click();
+    expect(pinBtn.classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#evo-selected-day-rest-hint').textContent).toBe(
+      'Folga individual (prioritária sobre a semanal)',
+    );
+
+    // 2. Click recurring Tue button -> modal warns about streak impact; Cancel & Escape make no change
+    const modal = getRequiredElement('#rest-weekday-modal');
+    const tueBtn = getRequiredElement<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday="1"]',
+    );
+    tueBtn.click();
+    expect(modal.classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#rest-weekday-modal-title').textContent).toBe(
+      'Remover folga fixa das terças-feiras?',
+    );
+    expect(getRequiredElement('#rest-weekday-warning-title').textContent).toContain('sequência');
+    // 2025-12-30 is pinned, so removing recurring Tue does NOT break streak (stays 2 dias)
+    expect(getRequiredElement('#rest-weekday-impact').classList.contains('hidden')).toBe(true);
+
+    getRequiredElement<HTMLButtonElement>('#btn-cancel-rest-weekday').click();
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(tueBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // 3. Click recurring Wed (2) -> unpinned, so modal displays exact streak impact delta
+    const wedBtn = getRequiredElement<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday="2"]',
+    );
+    wedBtn.click();
+    expect(getRequiredElement('#rest-weekday-impact').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#rest-weekday-impact').textContent).toContain('2 dias → 1 dia');
+
+    // Escape closes without changing state
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(wedBtn.getAttribute('aria-pressed')).toBe('true');
+
+    // 4. Confirm 'Manter anteriores' on Wed -> past Wed stays rest & streak stays 2 dias
+    wedBtn.click();
+    expect(getRequiredElement('#btn-rest-weekday-future-only').textContent).toBe(
+      'Manter anteriores',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-rest-weekday-future-only').click();
+    expect(wedBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-31"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
+
+    // 5. Remove recurring Tue with 'Remover de todos os dias' -> pinned 2025-12-30 stays rest, unpinned 2025-12-23 becomes missed
+    tueBtn.click();
+    expect(getRequiredElement('#btn-rest-weekday-all').textContent).toBe(
+      'Remover de todos os dias',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-rest-weekday-all').click();
+    expect(tueBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-30"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-23"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+
+    // 6. Add recurring Sunday (6) with 'Só a partir de hoje' vs 'Aplicar em todos os dias'
+    const sunBtn = getRequiredElement<HTMLButtonElement>(
+      '#evo-rest-weekdays [data-rest-weekday="6"]',
+    );
+    sunBtn.click();
+    expect(getRequiredElement('#rest-weekday-modal-title').textContent).toBe(
+      'Ativar folga fixa aos domingos?',
+    );
+    expect(getRequiredElement('#btn-rest-weekday-future-only').textContent).toBe(
+      'Só a partir de hoje',
+    );
+    expect(getRequiredElement('#btn-rest-weekday-all').textContent).toBe(
+      'Aplicar em todos os dias',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-rest-weekday-future-only').click();
+    expect(sunBtn.getAttribute('aria-pressed')).toBe('true');
+    // Past Sunday 2025-12-28 remains missed (not retroactively changed)
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('missed');
+
+    // Remove and re-add with 'Aplicar em todos os dias' -> past Sunday 2025-12-28 becomes rest
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="6"]', 'all');
+    expect(
+      getRequiredElement('.calendar-day-btn[data-date-key="2025-12-28"]').getAttribute(
+        'data-day-status',
+      ),
+    ).toBe('rest');
   });
 
   it('keeps studied status with rest indicator on planned rest days and preserves rest config on history clear', () => {
@@ -2690,5 +3000,321 @@ describe('app integration flows', () => {
     app.destroy();
     expect(unlistenTray).toHaveBeenCalledTimes(1);
     app = null;
+  });
+
+  it('configures recurring rest weekdays on step 1 with live daily hint, unsaved input preservation, and evolution sync', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'hours',
+        weeklyHours: 20,
+        subjects: [
+          {
+            id: 'math',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [
+          // 2025-12-29 Mon and 2026-01-01 Thu (system clock is Thu 2026-01-01)
+          {
+            id: 's-mon',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-29',
+            completedAt: '2025-12-29T10:00:00.000Z',
+          },
+          {
+            id: 's-thu',
+            subjectId: 'math',
+            subjectName: 'Matemática',
+            subjectColor: '#4f46e5',
+            durationSeconds: 3600,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2026-01-01',
+            completedAt: '2026-01-01T10:00:00.000Z',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const hoursInput = getRequiredElement<HTMLInputElement>('#weekly-hours-input');
+    const hint = getRequiredElement('#hours-rest-hint');
+    const hoursRestLabels = [
+      ...document.querySelectorAll('#hours-rest-weekdays .rest-weekday-btn'),
+    ].map((node) => node.textContent);
+    expect(hoursRestLabels).toEqual(['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']);
+    const tueBtn = getRequiredElement<HTMLButtonElement>(
+      '#hours-rest-weekdays [data-rest-weekday="1"]',
+    );
+    const wedBtn = getRequiredElement<HTMLButtonElement>(
+      '#hours-rest-weekdays [data-rest-weekday="2"]',
+    );
+
+    expect(hint.textContent).toContain('Dias de folga não quebram sua sequência de estudos.');
+
+    // Type unsaved hours value, then toggle rest weekdays -> must NOT clobber input
+    hoursInput.value = '10';
+    hoursInput.dispatchEvent(new Event('input', { bubbles: true }));
+    toggleWeekdayWithModal('#hours-rest-weekdays [data-rest-weekday="1"]', 'all');
+    toggleWeekdayWithModal('#hours-rest-weekdays [data-rest-weekday="2"]', 'all');
+
+    expect(hoursInput.value).toBe('10');
+    expect(tueBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(wedBtn.getAttribute('aria-pressed')).toBe('true');
+    // 10h / 5 study days = 2h 00min/day
+    expect(hint.textContent).toBe(
+      '5 dias de estudo por semana (~2h 00min/dia). Dias de folga não quebram sua sequência.',
+    );
+
+    // Preset chip updates live hint as well (15h / 5 = 3h 00min/day)
+    getRequiredElement<HTMLButtonElement>('[data-hours-preset="15"]').click();
+    expect(hint.textContent).toBe(
+      '5 dias de estudo por semana (~3h 00min/dia). Dias de folga não quebram sua sequência.',
+    );
+
+    // All 7 days selected shows all-rest hint
+    for (const day of [0, 3, 4, 5, 6]) {
+      toggleWeekdayWithModal(`#hours-rest-weekdays [data-rest-weekday="${day}"]`, 'all');
+    }
+    expect(hint.textContent).toBe(
+      'Todos os dias estão marcados como folga. Dias de folga não quebram sua sequência.',
+    );
+
+    // Toggle back to just Tue (1) and Wed (2)
+    for (const day of [0, 3, 4, 5, 6]) {
+      toggleWeekdayWithModal(`#hours-rest-weekdays [data-rest-weekday="${day}"]`, 'all');
+    }
+
+    // Submit hours and verify rest days protect streak on Dashboard and sync to Evolution
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+
+    expect(getRequiredElement('#kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'active-today',
+    );
+    expect(getRequiredElement('#kpi-streak-value').textContent).toBe('2 dias');
+    expect(getRequiredElement('#kpi-streak-badge').textContent).toBe('Hoje ✓');
+    expect(getRequiredElement('#kpi-streak-meta').textContent).toBe('Seu recorde!');
+
+    // Navigate to Evolution -> buttons stay synced and toggle back syncs to Step 1
+    getRequiredElement<HTMLButtonElement>('#btn-nav-evolution').click();
+    expect(
+      getRequiredElement('#evo-rest-weekdays [data-rest-weekday="1"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      getRequiredElement('#evo-rest-weekdays [data-rest-weekday="2"]').getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('2 dias');
+
+    // Toggle Wednesday off from Evolution, reload on step 1 and verify sync
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="2"]', 'all');
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('1 dia');
+
+    app.destroy();
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      step: string;
+      weeklyHours: number;
+      restDays: { weekdays: number[] };
+    };
+    expect(persisted.weeklyHours).toBe(15);
+    expect(persisted.restDays.weekdays).toEqual([1]);
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...persisted, step: 'hours' }));
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+
+    expect(
+      getRequiredElement('#hours-rest-weekdays [data-rest-weekday="1"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('true');
+    expect(
+      getRequiredElement('#hours-rest-weekdays [data-rest-weekday="2"]').getAttribute(
+        'aria-pressed',
+      ),
+    ).toBe('false');
+  });
+
+  it('updates dashboard streak KPI live on Pomodoro completion and renders inactive, at-risk, and rest-day states', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    // 1. Inactive state -> live update to active-today on Pomodoro completion
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Biologia',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#10b981',
+          },
+        ],
+        studySessions: [],
+        restDays: { weekdays: [], dates: [], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+    expect(getRequiredElement('#kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'inactive',
+    );
+    expect(getRequiredElement('#kpi-streak-value').textContent).toBe('0 dias');
+    expect(getRequiredElement('#kpi-streak-badge').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#kpi-streak-meta').textContent).toBe('Estude hoje para começar');
+
+    // Complete a 1-min Pomodoro block -> streak updates immediately on Dashboard
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(60_000);
+
+    expect(getRequiredElement('#kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'active-today',
+    );
+    expect(getRequiredElement('#kpi-streak-value').textContent).toBe('1 dia');
+    expect(getRequiredElement('#kpi-streak-badge').textContent).toBe('Hoje ✓');
+    expect(getRequiredElement('#kpi-streak-meta').textContent).toBe('Recorde: 1 dia');
+
+    // 2. At-risk state with longer historical record
+    app.destroy();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Biologia',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#10b981',
+          },
+        ],
+        studySessions: [
+          {
+            id: 'old-1',
+            subjectId: 's1',
+            subjectName: 'Biologia',
+            subjectColor: '#10b981',
+            durationSeconds: 1500,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-10',
+            completedAt: '2025-12-10T10:00:00.000Z',
+          },
+          {
+            id: 'old-2',
+            subjectId: 's1',
+            subjectName: 'Biologia',
+            subjectColor: '#10b981',
+            durationSeconds: 1500,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-11',
+            completedAt: '2025-12-11T10:00:00.000Z',
+          },
+          {
+            id: 'old-3',
+            subjectId: 's1',
+            subjectName: 'Biologia',
+            subjectColor: '#10b981',
+            durationSeconds: 1500,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-12',
+            completedAt: '2025-12-12T10:00:00.000Z',
+          },
+          {
+            id: 'yday',
+            subjectId: 's1',
+            subjectName: 'Biologia',
+            subjectColor: '#10b981',
+            durationSeconds: 1500,
+            mode: 'focus',
+            status: 'completed',
+            dateKey: '2025-12-31',
+            completedAt: '2025-12-31T10:00:00.000Z',
+          },
+        ],
+        restDays: { weekdays: [], dates: [], excludedDates: [] },
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+
+    expect(getRequiredElement('#kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'at-risk',
+    );
+    expect(getRequiredElement('#kpi-streak-value').textContent).toBe('1 dia');
+    expect(getRequiredElement('#kpi-streak-badge').textContent).toBe('Falta hoje');
+    expect(getRequiredElement('#kpi-streak-meta').textContent).toBe(
+      'Estude hoje para manter • Recorde: 3 dias',
+    );
+
+    // 3. Rest-day state when today (2026-01-01 Thursday = weekday 3) is a rest day
+    getRequiredElement<HTMLButtonElement>('#btn-nav-evolution').click();
+    toggleWeekdayWithModal('#evo-rest-weekdays [data-rest-weekday="3"]', 'all');
+
+    expect(getRequiredElement('#evo-kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'rest-day',
+    );
+    expect(getRequiredElement('#evo-kpi-streak-value').textContent).toBe('1 dia');
+    expect(getRequiredElement('#evo-kpi-streak-badge').textContent).toBe('Folga');
+    expect(getRequiredElement('#evo-kpi-streak-meta').textContent).toBe(
+      'Protegida pela folga • Recorde: 3 dias',
+    );
+
+    getRequiredElement<HTMLButtonElement>('#btn-nav-dashboard').click();
+    expect(getRequiredElement('#kpi-streak-card').getAttribute('data-streak-status')).toBe(
+      'rest-day',
+    );
+    expect(getRequiredElement('#kpi-streak-badge').textContent).toBe('Folga');
+    expect(getRequiredElement('#kpi-streak-meta').textContent).toBe(
+      'Protegida pela folga • Recorde: 3 dias',
+    );
   });
 });
