@@ -93,6 +93,7 @@ export interface AppElements {
   btnPomoReset: HTMLButtonElement;
   btnPomoToggle: HTMLButtonElement;
   btnPomoSaveExit: HTMLButtonElement;
+  pomoChecklistContainer: HTMLElement;
 }
 
 function getById<T extends Element>(root: ParentNode, id: string): T {
@@ -208,5 +209,6 @@ export function queryAppElements(root: Document = document): AppElements {
     btnPomoReset: getById<HTMLButtonElement>(root, 'btn-pomo-reset'),
     btnPomoToggle: getById<HTMLButtonElement>(root, 'btn-pomo-toggle'),
     btnPomoSaveExit: getById<HTMLButtonElement>(root, 'btn-pomo-save-exit'),
+    pomoChecklistContainer: getById<HTMLElement>(root, 'pomo-checklist-container'),
   };
 }

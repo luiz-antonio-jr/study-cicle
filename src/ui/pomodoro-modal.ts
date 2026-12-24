@@ -15,6 +15,13 @@ import type {
 } from '../domain/types';
 import { createPomodoro, type PomodoroController } from '../pomodoro/timer';
 import type { AlarmService } from '../services/alarm';
+import {
+  type ChecklistCallbacks,
+  type ChecklistFocusTarget,
+  createSubjectChecklistElement,
+  getNextFocusAfterRemoval,
+  restoreChecklistFocus,
+} from './checklist';
 import type { AppElements } from './dom';
 
 const RING_RADIUS = 104;
@@ -32,6 +39,8 @@ export interface PomodoroModalDeps {
   alarmService?: AlarmService;
   onSubjectProgressChanged(): void;
   onConfigChanged(): void;
+  checklistCallbacks: ChecklistCallbacks;
+  onSubjectChecklistChanged(): void;
 }
 
 export interface PomodoroModalController {
@@ -48,6 +57,8 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   let suggestedNextMode: PomodoroMode = 'shortBreak';
   let completedSubjectGoalInSession = false;
   let lastFocusedElement: Element | null = null;
+  let isChecklistOpen = false;
+  let editingChecklistItemId: string | null = null;
 
   function findSubject(subjectId: string | null): Subject | null {
     if (!subjectId) {
@@ -82,6 +93,76 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     const extraSuffix =
       item.extraSeconds > 0 ? ` (+${formatDurationSeconds(item.extraSeconds)} extra)` : '';
     el.pomoSubjectProgress.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}${extraSuffix}`;
+  }
+
+  function renderChecklist(focusTarget?: ChecklistFocusTarget): void {
+    const subject = findSubject(activeSubjectId);
+    el.pomoChecklistContainer.textContent = '';
+    if (!subject) {
+      return;
+    }
+
+    const checklistEl = createSubjectChecklistElement({
+      subjectId: subject.id,
+      subjectName: subject.name,
+      items: subject.checklist,
+      idPrefix: 'pomo',
+      isOpen: isChecklistOpen,
+      editingItemId: editingChecklistItemId,
+      variant: 'pomo',
+      onToggleOpen: (_subjectId, open) => {
+        isChecklistOpen = open;
+      },
+      onStartEdit: (subjectId, itemId) => {
+        isChecklistOpen = true;
+        editingChecklistItemId = itemId;
+        renderChecklist({ kind: 'edit-input', subjectId, itemId, idPrefix: 'pomo' });
+      },
+      onCancelEdit: (subjectId, itemId) => {
+        editingChecklistItemId = null;
+        renderChecklist({ kind: 'edit-button', subjectId, itemId, idPrefix: 'pomo' });
+      },
+      callbacks: {
+        onAdd: (subjectId, text) => {
+          const added = deps.checklistCallbacks.onAdd(subjectId, text);
+          if (!added) {
+            return false;
+          }
+          isChecklistOpen = true;
+          renderChecklist({ kind: 'add-input', subjectId, idPrefix: 'pomo' });
+          deps.onSubjectChecklistChanged();
+          return true;
+        },
+        onToggle: (subjectId, itemId) => {
+          deps.checklistCallbacks.onToggle(subjectId, itemId);
+          renderChecklist({ kind: 'checkbox', subjectId, itemId, idPrefix: 'pomo' });
+          deps.onSubjectChecklistChanged();
+        },
+        onEdit: (subjectId, itemId, text) => {
+          const saved = deps.checklistCallbacks.onEdit(subjectId, itemId, text);
+          if (!saved) {
+            return false;
+          }
+          editingChecklistItemId = null;
+          renderChecklist({ kind: 'edit-button', subjectId, itemId, idPrefix: 'pomo' });
+          deps.onSubjectChecklistChanged();
+          return true;
+        },
+        onRemove: (subjectId, itemId) => {
+          const currentItems = findSubject(subjectId)?.checklist ?? [];
+          const nextFocus = getNextFocusAfterRemoval(currentItems, itemId, subjectId, 'pomo');
+          if (editingChecklistItemId === itemId) {
+            editingChecklistItemId = null;
+          }
+          deps.checklistCallbacks.onRemove(subjectId, itemId);
+          renderChecklist(nextFocus);
+          deps.onSubjectChecklistChanged();
+        },
+      },
+    });
+
+    el.pomoChecklistContainer.appendChild(checklistEl);
+    restoreChecklistFocus(el.pomoChecklistContainer, focusTarget);
   }
 
   function creditFocusToActiveSubject(seconds: number, completedPomodoro: boolean): void {
@@ -263,6 +344,8 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     lastFocusedElement = document.activeElement;
     activeSubjectId = subjectId;
     completedSubjectGoalInSession = false;
+    isChecklistOpen = false;
+    editingChecklistItemId = null;
 
     const timer = ensurePomodoro();
     timer.configure(deps.getState().pomodoroConfig);
@@ -274,6 +357,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.btnPomoSettings.setAttribute('aria-expanded', 'false');
 
     updateSubjectProgress();
+    renderChecklist();
     syncSoundButton();
     syncConfigInputs();
     renderPomodoroState(timer.getState());
@@ -287,6 +371,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     pomodoro?.destroy();
     activeSubjectId = null;
     completedSubjectGoalInSession = false;
+    isChecklistOpen = false;
+    editingChecklistItemId = null;
+    el.pomoChecklistContainer.textContent = '';
     el.pomoModal.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
     el.pomoCompleteBanner.classList.add('hidden');
@@ -339,6 +426,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     document.addEventListener(
       'keydown',
       (event) => {
+        if (event.defaultPrevented) {
+          return;
+        }
         if (event.key === 'Escape' && !el.pomoModal.classList.contains('hidden')) {
           requestClose();
         }

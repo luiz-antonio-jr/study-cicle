@@ -1,8 +1,20 @@
+import {
+  addChecklistItem,
+  removeChecklistItem,
+  toggleChecklistItem,
+  updateChecklistItemText,
+} from '../domain/checklist';
 import { DEFAULT_WEIGHT, isDifficultyKey, pickNextColor, sanitizeWeight } from '../domain/cycle';
 import type { AppState, DifficultyKey, StepName } from '../domain/types';
 import type { AlarmService } from '../services/alarm';
 import { loadState, saveState } from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
+import {
+  type ChecklistCallbacks,
+  type ChecklistFocusTarget,
+  getNextFocusAfterRemoval,
+  restoreChecklistFocus,
+} from './checklist';
 import { bindDashboardStepEvents, renderDashboardStep } from './dashboard-step';
 import { queryAppElements } from './dom';
 import { bindHoursStepEvents, renderHoursStep } from './hours-step';
@@ -31,6 +43,57 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   const state: AppState = loadState();
   let selectedAddDifficulty: DifficultyKey = 'medium';
   let selectedAddWeight = DEFAULT_WEIGHT;
+  const openDashboardChecklists = new Set<string>();
+  let editingDashboardChecklistItem: { subjectId: string; itemId: string } | null = null;
+
+  function findSubjectById(subjectId: string) {
+    return state.subjects.find((item) => item.id === subjectId) ?? null;
+  }
+
+  const checklistCallbacks: ChecklistCallbacks = {
+    onAdd: (subjectId, rawText) => {
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return false;
+      }
+      const next = addChecklistItem(subject.checklist, rawText);
+      if (!next) {
+        return false;
+      }
+      subject.checklist = next;
+      persist();
+      return true;
+    },
+    onToggle: (subjectId, itemId) => {
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return;
+      }
+      subject.checklist = toggleChecklistItem(subject.checklist, itemId);
+      persist();
+    },
+    onEdit: (subjectId, itemId, rawText) => {
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return false;
+      }
+      const next = updateChecklistItemText(subject.checklist, itemId, rawText);
+      if (!next) {
+        return false;
+      }
+      subject.checklist = next;
+      persist();
+      return true;
+    },
+    onRemove: (subjectId, itemId) => {
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return;
+      }
+      subject.checklist = removeChecklistItem(subject.checklist, itemId);
+      persist();
+    },
+  };
 
   function persist(): void {
     saveState(state);
@@ -93,6 +156,12 @@ export function createApp(options: CreateAppOptions = {}): AppController {
         renderDashboard();
       }
     },
+    checklistCallbacks,
+    onSubjectChecklistChanged: () => {
+      if (state.step === 'dashboard') {
+        renderDashboard();
+      }
+    },
   });
 
   function renderSubjects(): void {
@@ -103,8 +172,65 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     });
   }
 
-  function renderDashboard(): void {
-    renderDashboardStep(el, state, (subjectId) => pomodoroModal.open(subjectId));
+  function renderDashboard(focusTarget?: ChecklistFocusTarget): void {
+    renderDashboardStep(el, state, {
+      onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
+      openChecklists: openDashboardChecklists,
+      editingItem: editingDashboardChecklistItem,
+      onToggleChecklistOpen: (subjectId, open) => {
+        if (open) {
+          openDashboardChecklists.add(subjectId);
+        } else {
+          openDashboardChecklists.delete(subjectId);
+        }
+      },
+      onStartChecklistEdit: (subjectId, itemId) => {
+        openDashboardChecklists.add(subjectId);
+        editingDashboardChecklistItem = { subjectId, itemId };
+        renderDashboard({ kind: 'edit-input', subjectId, itemId, idPrefix: 'card' });
+      },
+      onCancelChecklistEdit: (subjectId, itemId) => {
+        editingDashboardChecklistItem = null;
+        renderDashboard({ kind: 'edit-button', subjectId, itemId, idPrefix: 'card' });
+      },
+      checklistCallbacks: {
+        onAdd: (subjectId, text) => {
+          const added = checklistCallbacks.onAdd(subjectId, text);
+          if (!added) {
+            return false;
+          }
+          openDashboardChecklists.add(subjectId);
+          renderDashboard({ kind: 'add-input', subjectId, idPrefix: 'card' });
+          return true;
+        },
+        onToggle: (subjectId, itemId) => {
+          checklistCallbacks.onToggle(subjectId, itemId);
+          renderDashboard({ kind: 'checkbox', subjectId, itemId, idPrefix: 'card' });
+        },
+        onEdit: (subjectId, itemId, text) => {
+          const saved = checklistCallbacks.onEdit(subjectId, itemId, text);
+          if (!saved) {
+            return false;
+          }
+          editingDashboardChecklistItem = null;
+          renderDashboard({ kind: 'edit-button', subjectId, itemId, idPrefix: 'card' });
+          return true;
+        },
+        onRemove: (subjectId, itemId) => {
+          const currentItems = findSubjectById(subjectId)?.checklist ?? [];
+          const nextFocus = getNextFocusAfterRemoval(currentItems, itemId, subjectId, 'card');
+          if (
+            editingDashboardChecklistItem?.subjectId === subjectId &&
+            editingDashboardChecklistItem.itemId === itemId
+          ) {
+            editingDashboardChecklistItem = null;
+          }
+          checklistCallbacks.onRemove(subjectId, itemId);
+          renderDashboard(nextFocus);
+        },
+      },
+    });
+    restoreChecklistFocus(el.dashboardSubjectsList, focusTarget);
   }
 
   function render(): void {
@@ -157,6 +283,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       studiedSeconds: 0,
       completedPomodoros: 0,
       color: pickNextColor(state.subjects),
+      checklist: [],
     });
     persist();
     el.subjectNameInput.value = '';
@@ -187,6 +314,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
 
   function removeSubject(subjectId: string): void {
     state.subjects = state.subjects.filter((subject) => subject.id !== subjectId);
+    openDashboardChecklists.delete(subjectId);
+    if (editingDashboardChecklistItem?.subjectId === subjectId) {
+      editingDashboardChecklistItem = null;
+    }
     persist();
     renderSubjects();
     renderHeader();

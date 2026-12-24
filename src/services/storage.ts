@@ -1,3 +1,4 @@
+import { sanitizeChecklist } from '../domain/checklist';
 import { getNextColor, isDifficultyKey } from '../domain/cycle';
 import type {
   AppState,
@@ -82,6 +83,7 @@ export function sanitizeSubject(raw: unknown, index: number): Subject | null {
     studiedSeconds,
     completedPomodoros,
     color,
+    checklist: sanitizeChecklist(record.checklist),
   };
 }
 
