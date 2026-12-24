@@ -55,18 +55,24 @@ export interface CalculatedSubject {
   percentage: number;
   progressPercent: number;
   remainingSeconds: number;
+  extraSeconds: number;
+  isCompleted: boolean;
   estimatedPomodoros: number;
 }
 
 export interface CycleCalculation {
   totalMinutes: number;
   totalScore: number;
+  completedSubjectsCount: number;
   items: CalculatedSubject[];
 }
 
 export interface PomodoroSnapshot {
   mode: PomodoroMode;
   isRunning: boolean;
+  isOvertime: boolean;
+  overtimeMs: number;
+  overtimeSeconds: number;
   remainingMs: number;
   remainingSeconds: number;
   totalDurationMs: number;

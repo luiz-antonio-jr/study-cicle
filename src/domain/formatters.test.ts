@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, formatDurationSeconds, formatMinutes, pad2 } from './formatters';
+import {
+  formatClock,
+  formatDurationSeconds,
+  formatMinutes,
+  formatOvertimeClock,
+  pad2,
+} from './formatters';
 
 describe('pad2', () => {
   it('pads single-digit non-negative integers with leading zero', () => {
@@ -68,5 +74,15 @@ describe('formatClock', () => {
     expect(formatClock(309)).toBe('05:09');
     expect(formatClock(1500)).toBe('25:00');
     expect(formatClock(7200)).toBe('120:00');
+  });
+});
+
+describe('formatOvertimeClock', () => {
+  it('prefixes positive elapsed overtime seconds with a plus sign', () => {
+    expect(formatOvertimeClock(0)).toBe('+00:00');
+    expect(formatOvertimeClock(5)).toBe('+00:05');
+    expect(formatOvertimeClock(65)).toBe('+01:05');
+    expect(formatOvertimeClock(-10)).toBe('+00:00');
+    expect(formatOvertimeClock(Number.NaN)).toBe('+00:00');
   });
 });

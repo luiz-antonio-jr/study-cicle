@@ -2,7 +2,7 @@ import { calculateCycle } from '../domain/cycle';
 import { formatDurationSeconds, formatMinutes } from '../domain/formatters';
 import type { AppState } from '../domain/types';
 import type { AppElements } from './dom';
-import { createPlayIcon } from './icons';
+import { createCheckIcon, createPlayIcon } from './icons';
 
 export interface DashboardStepCallbacks {
   onEditHours(): void;
@@ -44,7 +44,23 @@ export function renderDashboardStep(
   el.kpiStudiedPercent.textContent = displayPct;
   el.kpiStudiedBar.style.width = `${overallPct.toFixed(1)}%`;
 
-  el.kpiSubjectCount.textContent = String(calc.items.length);
+  const completedLabel = calc.completedSubjectsCount === 1 ? 'concluída' : 'concluídas';
+  el.kpiSubjectCount.textContent = '';
+  const kpiCountNumbers = document.createElement('span');
+  kpiCountNumbers.textContent = `${calc.completedSubjectsCount} / ${calc.items.length}`;
+  const kpiCountSuffix = document.createElement('span');
+  kpiCountSuffix.className = 'kpi-value-suffix';
+  kpiCountSuffix.textContent = ` ${completedLabel}`;
+  el.kpiSubjectCount.appendChild(kpiCountNumbers);
+  el.kpiSubjectCount.appendChild(kpiCountSuffix);
+  el.kpiSubjectCount.setAttribute(
+    'aria-label',
+    `${calc.completedSubjectsCount} de ${calc.items.length} matérias ${completedLabel} no ciclo`,
+  );
+  el.kpiSubjectCount.classList.toggle(
+    'all-completed',
+    calc.items.length > 0 && calc.completedSubjectsCount === calc.items.length,
+  );
   el.kpiPomodoroTotal.textContent =
     totalPomodoros === 1 ? '1 pomodoro concluído' : `${totalPomodoros} pomodoros concluídos`;
 
@@ -75,10 +91,16 @@ export function renderDashboardStep(
   for (const item of calc.items) {
     const card = document.createElement('article');
     card.className = 'subject-card';
+    if (item.isCompleted) {
+      card.classList.add('completed');
+      card.setAttribute('data-completed', 'true');
+    }
 
     const accent = document.createElement('div');
     accent.className = 'subject-card-accent';
-    accent.style.backgroundColor = item.color;
+    if (!item.isCompleted) {
+      accent.style.backgroundColor = item.color;
+    }
 
     const top = document.createElement('div');
     top.className = 'subject-card-top';
@@ -131,10 +153,20 @@ export function renderDashboardStep(
     studiedLabel.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}`;
 
     const remLabel = document.createElement('span');
-    remLabel.textContent =
-      item.remainingSeconds === 0 && item.allocatedSeconds > 0
-        ? 'Meta concluída!'
-        : `Faltam ${formatDurationSeconds(item.remainingSeconds)}`;
+    if (item.isCompleted) {
+      remLabel.className = 'subject-progress-status';
+      const statusText = document.createElement('span');
+      statusText.textContent = 'Meta concluída!';
+      remLabel.appendChild(statusText);
+      if (item.extraSeconds > 0) {
+        const extraBadge = document.createElement('span');
+        extraBadge.className = 'subject-extra-badge';
+        extraBadge.textContent = `+${formatDurationSeconds(item.extraSeconds)} extra`;
+        remLabel.appendChild(extraBadge);
+      }
+    } else {
+      remLabel.textContent = `Faltam ${formatDurationSeconds(item.remainingSeconds)}`;
+    }
 
     progressMeta.appendChild(studiedLabel);
     progressMeta.appendChild(remLabel);
@@ -144,7 +176,9 @@ export function renderDashboardStep(
     const fill = document.createElement('div');
     fill.className = 'progress-fill';
     fill.style.width = `${item.progressPercent.toFixed(1)}%`;
-    fill.style.backgroundColor = item.color;
+    if (!item.isCompleted) {
+      fill.style.backgroundColor = item.color;
+    }
     track.appendChild(fill);
 
     progressWrap.appendChild(progressMeta);
@@ -163,13 +197,24 @@ export function renderDashboardStep(
     const studyBtn = document.createElement('button');
     studyBtn.type = 'button';
     studyBtn.className = 'btn btn-study';
-    studyBtn.appendChild(createPlayIcon());
     const btnLabel = document.createElement('span');
-    btnLabel.textContent = 'Estudar';
-    studyBtn.appendChild(btnLabel);
-    studyBtn.addEventListener('click', () => {
-      onStudySubject(item.id);
-    });
+
+    if (item.isCompleted) {
+      studyBtn.disabled = true;
+      studyBtn.classList.add('btn-study-completed');
+      studyBtn.title = 'Meta desta matéria concluída neste ciclo';
+      studyBtn.setAttribute('aria-label', `Meta de ${item.name} concluída neste ciclo`);
+      studyBtn.appendChild(createCheckIcon());
+      btnLabel.textContent = 'Concluída';
+      studyBtn.appendChild(btnLabel);
+    } else {
+      studyBtn.appendChild(createPlayIcon());
+      btnLabel.textContent = 'Estudar';
+      studyBtn.appendChild(btnLabel);
+      studyBtn.addEventListener('click', () => {
+        onStudySubject(item.id);
+      });
+    }
 
     footer.appendChild(pomoInfo);
     footer.appendChild(studyBtn);

@@ -298,4 +298,415 @@ describe('app integration flows', () => {
     };
     expect(persisted.theme).toBe(nextTheme);
   });
+
+  it('highlights completed subject cards, locks Pomodoro, and updates completed KPI counter', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#4f46e5',
+          },
+          {
+            id: 's2',
+            name: 'História',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('1 / 2 concluída');
+    expect(kpiCount.getAttribute('aria-label')).toBe('1 de 2 matérias concluída no ciclo');
+    expect(kpiCount.classList.contains('all-completed')).toBe(false);
+
+    const cards = document.querySelectorAll<HTMLElement>('.subject-card');
+    expect(cards.length).toBe(2);
+
+    const completedCard = cards[0];
+    const pendingCard = cards[1];
+    expect(completedCard?.classList.contains('completed')).toBe(true);
+    expect(completedCard?.getAttribute('data-completed')).toBe('true');
+    expect(completedCard?.textContent).toContain('Meta concluída!');
+
+    const completedBtn = completedCard?.querySelector<HTMLButtonElement>('.btn-study');
+    expect(completedBtn?.disabled).toBe(true);
+    expect(completedBtn?.classList.contains('btn-study-completed')).toBe(true);
+    expect(completedBtn?.textContent).toContain('Concluída');
+    completedBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    expect(pendingCard?.classList.contains('completed')).toBe(false);
+    const pendingBtn = pendingCard?.querySelector<HTMLButtonElement>('.btn-study');
+    expect(pendingBtn?.disabled).toBe(false);
+    expect(pendingBtn?.textContent).toContain('Estudar');
+    pendingBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+  });
+
+  it('continues overtime when subject goal completes mid-session, shows extra time on card, and locks new Pomodoro', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 1,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Química',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 3540,
+            completedPomodoros: 2,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('0 / 1 concluídas');
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    toggleBtn.click();
+    vi.advanceTimersByTime(60_000);
+
+    expect(kpiCount.textContent).toBe('1 / 1 concluída');
+    expect(kpiCount.classList.contains('all-completed')).toBe(true);
+
+    // Overtime must keep running even after the subject goal is reached mid-session
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    expect(dialog.getAttribute('data-overtime')).toBe('true');
+    expect(getRequiredElement('#pomo-overtime-badge').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:00');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Tempo extra em andamento');
+    expect(toggleBtn.disabled).toBe(false);
+    expect(toggleBtn.textContent).toBe('Pausar');
+    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-complete-text').textContent).toBe(
+      'Meta concluída! +1min registrados em Química. Contando tempo extra...',
+    );
+
+    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
+    expect(nextActionBtn.textContent).toBe('Concluir e fechar');
+
+    // Study 25 extra seconds into overtime and finish
+    vi.advanceTimersByTime(25_000);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:25');
+
+    nextActionBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(3625);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(3);
+
+    const card = getRequiredElement<HTMLElement>('.subject-card');
+    expect(card.classList.contains('completed')).toBe(true);
+    expect(card.textContent).toContain('Meta concluída!');
+    expect(card.querySelector('.subject-extra-badge')?.textContent).toBe('+25s extra');
+
+    const cardBtn = card.querySelector<HTMLButtonElement>('.btn-study');
+    expect(cardBtn?.disabled).toBe(true);
+    expect(cardBtn?.textContent).toContain('Concluída');
+    cardBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+  });
+
+  it('locks focus button after resetting out of overtime on a completed subject', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 1,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Redação',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3540,
+            completedPomodoros: 1,
+            color: '#e11d48',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(70_000);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:10');
+
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-reset').click();
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    expect(toggleBtn.disabled).toBe(true);
+    expect(toggleBtn.textContent).toBe('Concluída');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Meta da matéria concluída');
+  });
+
+  it('re-enables completed subjects after resetting the week or increasing weekly hours', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Biologia',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#059669',
+          },
+          {
+            id: 's2',
+            name: 'Geografia',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#0284c7',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('2 / 2 concluídas');
+    expect(kpiCount.classList.contains('all-completed')).toBe(true);
+
+    // Increase weekly hours from 2 to 4 -> subjects now have remaining time
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    const hoursInput = getRequiredElement<HTMLInputElement>('#weekly-hours-input');
+    hoursInput.value = '4';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+
+    expect(kpiCount.textContent).toBe('0 / 2 concluídas');
+    expect(kpiCount.classList.contains('all-completed')).toBe(false);
+    for (const card of document.querySelectorAll<HTMLElement>('.subject-card')) {
+      expect(card.classList.contains('completed')).toBe(false);
+      const btn = card.querySelector<HTMLButtonElement>('.btn-study');
+      expect(btn?.disabled).toBe(false);
+      expect(btn?.textContent).toContain('Estudar');
+    }
+
+    // Now test reset week from completed state
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+    // Reduce back to 2h so both are completed again
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '2';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('2 / 2 concluídas');
+
+    getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('0 / 2 concluídas');
+    const firstBtn = document.querySelector<HTMLButtonElement>('.subject-card .btn-study');
+    expect(firstBtn?.disabled).toBe(false);
+    expect(firstBtn?.textContent).toContain('Estudar');
+    firstBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+  });
+
+  it('continues counting overtime after focus finishes and saves extra seconds without duplicating pomodoro count', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Direito',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    const badge = getRequiredElement<HTMLElement>('#pomo-overtime-badge');
+    const clock = getRequiredElement<HTMLElement>('#pomo-clock');
+    const status = getRequiredElement<HTMLElement>('#pomo-status');
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    const saveExitBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit');
+
+    toggleBtn.click();
+    vi.advanceTimersByTime(60_000);
+
+    expect(dialog.getAttribute('data-overtime')).toBe('true');
+    expect(badge.classList.contains('hidden')).toBe(false);
+    expect(badge.textContent).toBe('Tempo extra');
+    expect(clock.textContent).toBe('+00:00');
+    expect(status.textContent).toBe('Tempo extra em andamento');
+    expect(toggleBtn.textContent).toBe('Pausar');
+
+    vi.advanceTimersByTime(15_000);
+    expect(clock.textContent).toBe('+00:15');
+    expect(document.title).toContain('+00:15');
+    expect(saveExitBtn.disabled).toBe(false);
+    expect(saveExitBtn.textContent).toBe('Salvar 00:15 e sair');
+    expect(alarmService.playChime).toHaveBeenCalledTimes(1);
+
+    // Pause and resume during overtime (completion banner remains available)
+    toggleBtn.click();
+    expect(status.textContent).toBe('Tempo extra pausado');
+    expect(toggleBtn.textContent).toBe('Retomar');
+    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
+
+    toggleBtn.click();
+    vi.advanceTimersByTime(10_000);
+    expect(clock.textContent).toBe('+00:25');
+
+    saveExitBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(85);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+  });
+
+  it('flushes overtime focus seconds when switching to break via completion banner', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Português',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(70_000);
+
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    const badge = getRequiredElement<HTMLElement>('#pomo-overtime-badge');
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:10');
+
+    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
+    expect(nextActionBtn.textContent).toBe('Iniciar pausa curta');
+    nextActionBtn.click();
+
+    expect(dialog.hasAttribute('data-overtime')).toBe(false);
+    expect(dialog.getAttribute('data-mode')).toBe('shortBreak');
+    expect(badge.classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('01:00');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Em pausa curta');
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(70);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+  });
 });
