@@ -1,7 +1,7 @@
 Instaladores Windows (.exe) — Ciclo de Estudos
 ==============================================
 
-O instalador Windows NSIS (`Ciclo de Estudos_0.1.0_x64-setup.exe`) já foi
+O instalador Windows NSIS (`Ciclo de Estudos_0.2.0_x64-setup.exe`) já foi
 gerado diretamente no Linux via cross-compilação (`rustup` + `cargo-xwin` +
 `makensis`) e está pronto nesta pasta!
 
