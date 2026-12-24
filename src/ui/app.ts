@@ -6,6 +6,7 @@ import {
 } from '../domain/checklist';
 import { DEFAULT_WEIGHT, isDifficultyKey, pickNextColor, sanitizeWeight } from '../domain/cycle';
 import {
+  addDaysToDateKey,
   createStudySession,
   getWeekStartKey,
   MAX_STORED_SESSIONS,
@@ -588,6 +589,50 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       evolutionViewState.selectedDateKey = todayKey;
       evolutionViewState.selectedWeekStartKey = getWeekStartKey(todayKey);
       evolutionViewState.scope = 'week';
+      renderEvolution();
+    },
+    onPrevDetail: () => {
+      if (evolutionViewState.detailMode === 'week') {
+        const nextWeekStart = addDaysToDateKey(evolutionViewState.selectedWeekStartKey, -7);
+        evolutionViewState.selectedWeekStartKey = nextWeekStart;
+        const parsed = parseDateKey(addDaysToDateKey(nextWeekStart, 3));
+        if (parsed) {
+          evolutionViewState.year = parsed.year;
+          evolutionViewState.month = parsed.month;
+        }
+        renderEvolution();
+        return;
+      }
+      const nextDateKey = addDaysToDateKey(evolutionViewState.selectedDateKey, -1);
+      evolutionViewState.selectedDateKey = nextDateKey;
+      evolutionViewState.selectedWeekStartKey = getWeekStartKey(nextDateKey);
+      const parsed = parseDateKey(nextDateKey);
+      if (parsed) {
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
+      }
+      renderEvolution();
+    },
+    onNextDetail: () => {
+      if (evolutionViewState.detailMode === 'week') {
+        const nextWeekStart = addDaysToDateKey(evolutionViewState.selectedWeekStartKey, 7);
+        evolutionViewState.selectedWeekStartKey = nextWeekStart;
+        const parsed = parseDateKey(addDaysToDateKey(nextWeekStart, 3));
+        if (parsed) {
+          evolutionViewState.year = parsed.year;
+          evolutionViewState.month = parsed.month;
+        }
+        renderEvolution();
+        return;
+      }
+      const nextDateKey = addDaysToDateKey(evolutionViewState.selectedDateKey, 1);
+      evolutionViewState.selectedDateKey = nextDateKey;
+      evolutionViewState.selectedWeekStartKey = getWeekStartKey(nextDateKey);
+      const parsed = parseDateKey(nextDateKey);
+      if (parsed) {
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
+      }
       renderEvolution();
     },
     onChangeScope: (scope) => {

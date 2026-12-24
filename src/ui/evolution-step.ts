@@ -20,7 +20,7 @@ import {
   getWeeklyStudySummary,
   getWeekStartKey,
 } from '../domain/history';
-import type { AppState, ChartViewMode, StudySession, Subject } from '../domain/types';
+import type { AppState, ChartViewMode, Subject } from '../domain/types';
 import { createSubjectChartElement } from './charts';
 import type { AppElements } from './dom';
 import { createChevronLeftIcon, createChevronRightIcon } from './icons';
@@ -46,6 +46,8 @@ export interface EvolutionCallbacks {
   onGoToday(): void;
   onSelectDay(dateKey: string): void;
   onSelectWeek(weekStartKey: string): void;
+  onPrevDetail(): void;
+  onNextDetail(): void;
   onChangeScope(scope: EvolutionScope): void;
   onChangeDayChartMode(mode: ChartViewMode): void;
   onChangePeriodChartMode(mode: ChartViewMode): void;
@@ -73,16 +75,6 @@ function formatActiveDays(count: number): string {
 
 function formatStreak(days: number): string {
   return days === 1 ? 'sequência de 1 dia' : `sequência de ${days} dias`;
-}
-
-function getStatusBadgeInfo(status: StudySession['status']): { label: string; className: string } {
-  if (status === 'partial') {
-    return { label: 'Parcial', className: 'evo-session-badge partial' };
-  }
-  if (status === 'overtime') {
-    return { label: 'Extra', className: 'evo-session-badge overtime' };
-  }
-  return { label: 'Pomodoro', className: 'evo-session-badge completed' };
 }
 
 function resolveSessionMeta(
@@ -266,6 +258,11 @@ export function renderEvolutionStep(
     el.evoCalendarGrid.appendChild(weekCell);
   }
 
+  // Sync detail navigation button labels
+  const isWeekDetail = viewState.detailMode === 'week';
+  el.btnEvoDetailPrev.setAttribute('aria-label', isWeekDetail ? 'Semana anterior' : 'Dia anterior');
+  el.btnEvoDetailNext.setAttribute('aria-label', isWeekDetail ? 'Próxima semana' : 'Próximo dia');
+
   // Sync chart toggle buttons
   for (const btn of el.evoDayChartButtons) {
     const isActive = btn.getAttribute('data-day-chart-mode') === viewState.dayChartMode;
@@ -357,14 +354,9 @@ export function renderEvolutionStep(
 
           const right = document.createElement('div');
           right.className = 'evo-session-right';
-          const badgeInfo = getStatusBadgeInfo(session.status);
-          const badge = document.createElement('span');
-          badge.className = badgeInfo.className;
-          badge.textContent = badgeInfo.label;
           const durEl = document.createElement('strong');
           durEl.className = 'evo-session-duration';
           durEl.textContent = formatDurationSeconds(session.durationSeconds);
-          right.appendChild(badge);
           right.appendChild(durEl);
 
           itemEl.appendChild(left);
@@ -443,14 +435,9 @@ export function renderEvolutionStep(
 
           const right = document.createElement('div');
           right.className = 'evo-session-right';
-          const badgeInfo = getStatusBadgeInfo(session.status);
-          const badge = document.createElement('span');
-          badge.className = badgeInfo.className;
-          badge.textContent = badgeInfo.label;
           const durEl = document.createElement('strong');
           durEl.className = 'evo-session-duration';
           durEl.textContent = formatDurationSeconds(session.durationSeconds);
-          right.appendChild(badge);
           right.appendChild(durEl);
 
           itemEl.appendChild(left);
@@ -552,14 +539,9 @@ export function renderEvolutionStep(
 
       const right = document.createElement('div');
       right.className = 'evo-session-right';
-      const badgeInfo = getStatusBadgeInfo(session.status);
-      const badge = document.createElement('span');
-      badge.className = badgeInfo.className;
-      badge.textContent = badgeInfo.label;
       const durEl = document.createElement('strong');
       durEl.className = 'evo-session-duration';
       durEl.textContent = formatDurationSeconds(session.durationSeconds);
-      right.appendChild(badge);
       right.appendChild(durEl);
 
       itemEl.appendChild(left);
@@ -586,6 +568,8 @@ export function bindEvolutionStepEvents(
   el.btnEvoPrevMonth.addEventListener('click', callbacks.onPrevMonth, { signal });
   el.btnEvoNextMonth.addEventListener('click', callbacks.onNextMonth, { signal });
   el.btnEvoToday.addEventListener('click', callbacks.onGoToday, { signal });
+  el.btnEvoDetailPrev.addEventListener('click', callbacks.onPrevDetail, { signal });
+  el.btnEvoDetailNext.addEventListener('click', callbacks.onNextDetail, { signal });
 
   for (const btn of el.evoScopeButtons) {
     btn.addEventListener(

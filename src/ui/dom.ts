@@ -73,6 +73,8 @@ export interface AppElements {
   evoSelectedDayTitle: HTMLElement;
   evoSelectedDayTotal: HTMLElement;
   evoSelectedDayContent: HTMLElement;
+  btnEvoDetailPrev: HTMLButtonElement;
+  btnEvoDetailNext: HTMLButtonElement;
   evoDayChartButtons: NodeListOf<HTMLButtonElement>;
   evoPeriodSubtitle: HTMLElement;
   evoPeriodTotal: HTMLElement;
@@ -221,6 +223,8 @@ export function queryAppElements(root: Document = document): AppElements {
     evoSelectedDayTitle: getById<HTMLElement>(root, 'evo-selected-day-title'),
     evoSelectedDayTotal: getById<HTMLElement>(root, 'evo-selected-day-total'),
     evoSelectedDayContent: getById<HTMLElement>(root, 'evo-selected-day-content'),
+    btnEvoDetailPrev: getById<HTMLButtonElement>(root, 'btn-evo-detail-prev'),
+    btnEvoDetailNext: getById<HTMLButtonElement>(root, 'btn-evo-detail-next'),
     evoDayChartButtons: root.querySelectorAll<HTMLButtonElement>('[data-day-chart-mode]'),
     evoPeriodSubtitle: getById<HTMLElement>(root, 'evo-period-subtitle'),
     evoPeriodTotal: getById<HTMLElement>(root, 'evo-period-total'),

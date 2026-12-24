@@ -1130,10 +1130,11 @@ describe('app integration flows', () => {
     );
     expect(weekCell.querySelector('.calendar-week-duration')?.textContent).toBe('1min');
 
-    // Day detail and recent sessions list both sessions
+    // Day detail and recent sessions list both sessions cleanly without status badges
     expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Cálculo');
-    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Extra');
-    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Parcial');
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('1min');
+    expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('20s');
+    expect(document.querySelectorAll('.evo-session-badge')).toHaveLength(0);
     expect(document.querySelectorAll('#evo-recent-sessions .evo-session-item')).toHaveLength(2);
   });
 
@@ -1491,5 +1492,22 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#evo-selected-day-content').textContent).toContain('Sessões do dia');
     expect(getRequiredElement('[data-evo-scope="week"]').getAttribute('aria-pressed')).toBe('true');
     expect(getRequiredElement('#evo-period-subtitle').textContent).toBe('Semana 29/12 – 04/01');
+
+    // Quick navigation buttons step by 1 day in day mode and 1 week in week mode
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('2 de janeiro de 2026');
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('1 de janeiro de 2026');
+
+    getRequiredElement<HTMLButtonElement>(
+      '.calendar-week-total[data-week-start="2026-01-12"]',
+    ).click();
+    expect(getRequiredElement('#btn-evo-detail-prev').getAttribute('aria-label')).toBe(
+      'Semana anterior',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-next').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 19/01 – 25/01');
+    getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
+    expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
   });
 });

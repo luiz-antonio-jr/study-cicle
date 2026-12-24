@@ -363,12 +363,19 @@
                 <h3 id="evo-selected-day-title" class="evo-card-title">Dia selecionado</h3>
                 <p class="evo-card-subtitle">Detalhamento por matéria e sessões</p>
               </div>
-              <div class="evo-header-controls">
-                <div class="evo-scope-group evo-chart-toggle" role="group" aria-label="Tipo de gráfico do dia">
-                  <button type="button" class="evo-scope-btn active" data-day-chart-mode="pie" aria-pressed="true">Pizza</button>
-                  <button type="button" class="evo-scope-btn" data-day-chart-mode="bar" aria-pressed="false">Barras</button>
-                </div>
-                <span class="kpi-badge" id="evo-selected-day-total">0min</span>
+              <div class="evo-total-stat">
+                <span class="evo-total-label">Total</span>
+                <strong class="evo-total-value" id="evo-selected-day-total">0min</strong>
+              </div>
+            </div>
+            <div class="evo-history-toolbar">
+              <div class="evo-scope-group" role="group" aria-label="Navegar período detalhado">
+                <button type="button" class="evo-scope-btn" id="btn-evo-detail-prev" aria-label="Dia anterior">‹ Anterior</button>
+                <button type="button" class="evo-scope-btn" id="btn-evo-detail-next" aria-label="Próximo dia">Próximo ›</button>
+              </div>
+              <div class="evo-scope-group evo-chart-toggle" role="group" aria-label="Tipo de gráfico do dia">
+                <button type="button" class="evo-scope-btn active" data-day-chart-mode="pie" aria-pressed="true">Pizza</button>
+                <button type="button" class="evo-scope-btn" data-day-chart-mode="bar" aria-pressed="false">Barras</button>
               </div>
             </div>
             <div id="evo-selected-day-content" class="evo-selected-day-content"></div>
@@ -380,7 +387,10 @@
                 <h3 class="evo-card-title">Resumo por matéria</h3>
                 <p id="evo-period-subtitle" class="evo-card-subtitle">Semana selecionada</p>
               </div>
-              <span class="kpi-badge" id="evo-period-total">0min</span>
+              <div class="evo-total-stat">
+                <span class="evo-total-label">Total</span>
+                <strong class="evo-total-value" id="evo-period-total">0min</strong>
+              </div>
             </div>
             <div class="evo-history-toolbar">
               <div class="evo-scope-group" id="evo-scope-controls" role="group" aria-label="Período dos totais por matéria">
