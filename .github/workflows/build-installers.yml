@@ -16,6 +16,15 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@v4
 
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências do frontend
+        run: npm ci
+
       - name: Instalar dependências do sistema (WebKitGTK)
         run: |
           sudo apt-get update
@@ -52,6 +61,15 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências do frontend
+        run: npm ci
 
       - name: Configurar Rust stable
         uses: dtolnay/rust-toolchain@stable

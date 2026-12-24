@@ -140,3 +140,64 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Ciclo de Estudos");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alarm_wav_has_valid_riff_pcm_header() {
+        let wav = build_alarm_wav();
+        assert!(wav.len() > 44);
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(&wav[12..16], b"fmt ");
+        assert_eq!(&wav[36..40], b"data");
+
+        let audio_format = u16::from_le_bytes([wav[20], wav[21]]);
+        let channels = u16::from_le_bytes([wav[22], wav[23]]);
+        let sample_rate = u32::from_le_bytes([wav[24], wav[25], wav[26], wav[27]]);
+        let byte_rate = u32::from_le_bytes([wav[28], wav[29], wav[30], wav[31]]);
+        let block_align = u16::from_le_bytes([wav[32], wav[33]]);
+        let bits_per_sample = u16::from_le_bytes([wav[34], wav[35]]);
+        let riff_size = u32::from_le_bytes([wav[4], wav[5], wav[6], wav[7]]);
+        let data_size = u32::from_le_bytes([wav[40], wav[41], wav[42], wav[43]]);
+
+        assert_eq!(audio_format, 1);
+        assert_eq!(channels, 1);
+        assert_eq!(sample_rate, 44_100);
+        assert_eq!(byte_rate, 44_100 * 2);
+        assert_eq!(block_align, 2);
+        assert_eq!(bits_per_sample, 16);
+        assert_eq!(data_size as usize, wav.len() - 44);
+        assert_eq!(riff_size, 36 + data_size);
+    }
+
+    #[test]
+    fn alarm_wav_has_non_silent_clamped_samples() {
+        let wav = build_alarm_wav();
+        let max_allowed = (0.95 * i16::MAX as f64).ceil() as i16;
+        let mut has_non_zero = false;
+
+        for chunk in wav[44..].chunks_exact(2) {
+            let sample = i16::from_le_bytes([chunk[0], chunk[1]]);
+            assert!(
+                sample.abs() <= max_allowed,
+                "sample {sample} exceeded clamp limit {max_allowed}"
+            );
+            if sample != 0 {
+                has_non_zero = true;
+            }
+        }
+
+        assert!(has_non_zero, "alarm WAV should contain audible samples");
+    }
+
+    #[test]
+    fn alarm_wav_bytes_is_cached_and_consistent() {
+        let first = alarm_wav_bytes();
+        let second = alarm_wav_bytes();
+        assert_eq!(first.as_ptr(), second.as_ptr());
+        assert_eq!(first.len(), second.len());
+    }
+}

@@ -9,6 +9,11 @@ Thumbs.db
 .env
 .env.*
 
+# Node / Vite / Vitest
+node_modules/
+dist/
+coverage/
+
 # Rust / Tauri build outputs
 target/
 src-tauri/target/
