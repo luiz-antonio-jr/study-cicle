@@ -1,0 +1,466 @@
+import { calculateCycle } from '../domain/cycle';
+import { formatClock, formatDurationSeconds, formatMinutes } from '../domain/formatters';
+import type {
+  AppState,
+  CalculatedSubject,
+  PomodoroCompletionInfo,
+  PomodoroMode,
+  PomodoroSnapshot,
+  Subject,
+} from '../domain/types';
+import { createPomodoro, type PomodoroController } from '../pomodoro/timer';
+import type { AlarmService } from '../services/alarm';
+import type { AppElements } from './dom';
+
+const RING_RADIUS = 104;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const BASE_TITLE = 'Ciclo de Estudos';
+
+function isPomodoroMode(value: string | null): value is PomodoroMode {
+  return value === 'focus' || value === 'shortBreak' || value === 'longBreak';
+}
+
+export interface PomodoroModalDeps {
+  elements: AppElements;
+  getState(): AppState;
+  persist(): void;
+  alarmService?: AlarmService;
+  onSubjectProgressChanged(): void;
+  onConfigChanged(): void;
+}
+
+export interface PomodoroModalController {
+  open(subjectId: string): void;
+  bindEvents(signal: AbortSignal): void;
+  init(): void;
+  destroy(): void;
+}
+
+export function createPomodoroModalController(deps: PomodoroModalDeps): PomodoroModalController {
+  const { elements: el } = deps;
+  let activeSubjectId: string | null = null;
+  let pomodoro: PomodoroController | null = null;
+  let suggestedNextMode: PomodoroMode = 'shortBreak';
+  let lastFocusedElement: Element | null = null;
+
+  function findSubject(subjectId: string | null): Subject | null {
+    if (!subjectId) {
+      return null;
+    }
+    return deps.getState().subjects.find((subject) => subject.id === subjectId) ?? null;
+  }
+
+  function findCalculatedItem(subjectId: string | null): CalculatedSubject | null {
+    if (!subjectId) {
+      return null;
+    }
+    const state = deps.getState();
+    const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
+    return calc.items.find((item) => item.id === subjectId) ?? null;
+  }
+
+  function updateSubjectProgress(): void {
+    const item = findCalculatedItem(activeSubjectId);
+    if (!item) {
+      return;
+    }
+    el.pomoSubjectDot.style.backgroundColor = item.color;
+    el.pomoSubjectName.textContent = item.name;
+    el.pomoSubjectDifficulty.textContent = item.difficultyLabel;
+    el.pomoSubjectDifficulty.className = `difficulty-badge ${item.difficulty}`;
+    el.pomoSubjectWeight.textContent = `Peso ${item.weight}`;
+    el.pomoSubjectProgress.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}`;
+  }
+
+  function creditFocusToActiveSubject(seconds: number, completedPomodoro: boolean): void {
+    if (!activeSubjectId || seconds <= 0) {
+      return;
+    }
+    const subject = findSubject(activeSubjectId);
+    if (!subject) {
+      return;
+    }
+    const rawStudied = Number(subject.studiedSeconds);
+    subject.studiedSeconds =
+      Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0)) + Math.floor(seconds);
+    if (completedPomodoro) {
+      const rawPomos = Number(subject.completedPomodoros);
+      subject.completedPomodoros =
+        Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0)) + 1;
+    }
+    deps.persist();
+    updateSubjectProgress();
+    deps.onSubjectProgressChanged();
+  }
+
+  function renderPomodoroState(snap: PomodoroSnapshot): void {
+    el.pomoDialog.setAttribute('data-mode', snap.mode);
+
+    for (const tab of el.pomoTabs) {
+      const isActive = tab.getAttribute('data-pomo-mode') === snap.mode;
+      tab.classList.toggle('active', isActive);
+      tab.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    }
+
+    const formattedClock = formatClock(snap.remainingSeconds);
+    el.pomoClock.textContent = formattedClock;
+
+    el.pomoRingProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+    el.pomoRingProgress.style.strokeDashoffset = String(
+      RING_CIRCUMFERENCE * (1 - snap.progressRatio),
+    );
+
+    if (snap.isRunning) {
+      el.pomoStatus.textContent =
+        snap.mode === 'focus'
+          ? 'Focando...'
+          : snap.mode === 'shortBreak'
+            ? 'Em pausa curta'
+            : 'Em pausa longa';
+      el.btnPomoToggle.textContent = 'Pausar';
+    } else if (snap.remainingSeconds === 0) {
+      el.pomoStatus.textContent = 'Bloco concluído';
+      el.btnPomoToggle.textContent = 'Iniciar';
+    } else if (snap.progressRatio > 0) {
+      el.pomoStatus.textContent = 'Pausado';
+      el.btnPomoToggle.textContent = 'Retomar';
+    } else {
+      el.pomoStatus.textContent =
+        snap.mode === 'focus'
+          ? 'Pronto para começar'
+          : snap.mode === 'shortBreak'
+            ? 'Hora de descansar'
+            : 'Pausa longa pronta';
+      el.btnPomoToggle.textContent = 'Iniciar';
+    }
+
+    el.pomoSessionCount.textContent =
+      snap.sessionPomodoros === 1
+        ? '1 pomodoro nesta sessão'
+        : `${snap.sessionPomodoros} pomodoros nesta sessão`;
+
+    if (snap.unsavedFocusSeconds > 0) {
+      el.btnPomoSaveExit.disabled = false;
+      el.btnPomoSaveExit.textContent = `Salvar ${formatClock(snap.unsavedFocusSeconds)} e sair`;
+    } else {
+      el.btnPomoSaveExit.disabled = true;
+      el.btnPomoSaveExit.textContent = 'Salvar e sair';
+    }
+
+    if (activeSubjectId && !el.pomoModal.classList.contains('hidden')) {
+      const subject = findSubject(activeSubjectId);
+      const prefix = subject ? `${subject.name} — ` : '';
+      document.title = `${formattedClock} • ${prefix}${BASE_TITLE}`;
+    }
+  }
+
+  function handleComplete(info: PomodoroCompletionInfo): void {
+    const subject = findSubject(activeSubjectId);
+    const subjectName = subject ? subject.name : 'matéria';
+
+    if (info.mode === 'focus') {
+      creditFocusToActiveSubject(info.creditedSeconds, true);
+      suggestedNextMode = info.suggestedNextMode;
+      const durationLabel = formatDurationSeconds(info.creditedSeconds);
+      el.pomoCompleteText.textContent = `Pomodoro concluído! +${durationLabel} registrados em ${subjectName}.`;
+      el.btnPomoNextAction.textContent =
+        info.suggestedNextMode === 'longBreak' ? 'Iniciar pausa longa' : 'Iniciar pausa curta';
+    } else {
+      suggestedNextMode = 'focus';
+      el.pomoCompleteText.textContent = 'Pausa concluída! Hora de voltar ao foco.';
+      el.btnPomoNextAction.textContent = 'Voltar ao foco';
+    }
+
+    el.pomoCompleteBanner.classList.remove('hidden');
+  }
+
+  function ensurePomodoro(): PomodoroController {
+    if (!pomodoro) {
+      pomodoro = createPomodoro({
+        config: deps.getState().pomodoroConfig,
+        alarmService: deps.alarmService,
+        onTick: renderPomodoroState,
+        onComplete: handleComplete,
+      });
+    }
+    return pomodoro;
+  }
+
+  function syncSoundButton(): void {
+    const enabled = Boolean(deps.getState().pomodoroConfig.soundEnabled);
+    el.iconSoundOn.classList.toggle('hidden', !enabled);
+    el.iconSoundOff.classList.toggle('hidden', enabled);
+    el.btnPomoSound.title = enabled ? 'Som ativado' : 'Som desativado';
+    el.btnPomoSound.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+  }
+
+  function syncConfigInputs(): void {
+    const cfg = deps.getState().pomodoroConfig;
+    el.cfgFocusMin.value = String(cfg.focusMin);
+    el.cfgShortMin.value = String(cfg.shortBreakMin);
+    el.cfgLongMin.value = String(cfg.longBreakMin);
+  }
+
+  function open(subjectId: string): void {
+    const subject = findSubject(subjectId);
+    if (!subject) {
+      return;
+    }
+    lastFocusedElement = document.activeElement;
+    activeSubjectId = subjectId;
+
+    const timer = ensurePomodoro();
+    timer.configure(deps.getState().pomodoroConfig);
+    timer.resetSession();
+
+    el.pomoCompleteBanner.classList.add('hidden');
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoSettingsPanel.classList.add('hidden');
+    el.btnPomoSettings.setAttribute('aria-expanded', 'false');
+
+    updateSubjectProgress();
+    syncSoundButton();
+    syncConfigInputs();
+    renderPomodoroState(timer.getState());
+
+    el.pomoModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    el.btnPomoToggle.focus();
+  }
+
+  function finalizeClose(): void {
+    pomodoro?.destroy();
+    activeSubjectId = null;
+    el.pomoModal.classList.add('hidden');
+    el.pomoUnsavedBar.classList.add('hidden');
+    el.pomoCompleteBanner.classList.add('hidden');
+    document.body.style.overflow = '';
+    document.title = BASE_TITLE;
+    if (lastFocusedElement instanceof HTMLElement) {
+      lastFocusedElement.focus();
+    }
+  }
+
+  function requestClose(): void {
+    if (!pomodoro) {
+      finalizeClose();
+      return;
+    }
+    pomodoro.pause();
+    const snap = pomodoro.getState();
+    if (snap.unsavedFocusSeconds > 0) {
+      el.pomoUnsavedText.textContent = `Você tem ${formatClock(snap.unsavedFocusSeconds)} de foco não salvos.`;
+      el.pomoUnsavedBar.classList.remove('hidden');
+      return;
+    }
+    finalizeClose();
+  }
+
+  function handleSaveAndExit(): void {
+    if (pomodoro) {
+      pomodoro.pause();
+      const secs = pomodoro.consumeUnsavedFocusSeconds();
+      if (secs > 0) {
+        creditFocusToActiveSubject(secs, false);
+      }
+    }
+    finalizeClose();
+  }
+
+  function bindEvents(signal: AbortSignal): void {
+    el.btnPomoClose.addEventListener('click', requestClose, { signal });
+
+    el.pomoModal.addEventListener(
+      'click',
+      (event) => {
+        if (event.target === el.pomoModal) {
+          requestClose();
+        }
+      },
+      { signal },
+    );
+
+    document.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape' && !el.pomoModal.classList.contains('hidden')) {
+          requestClose();
+        }
+      },
+      { signal },
+    );
+
+    el.btnUnsavedSave.addEventListener('click', handleSaveAndExit, { signal });
+
+    el.btnUnsavedDiscard.addEventListener(
+      'click',
+      () => {
+        pomodoro?.discardUnsavedFocus();
+        finalizeClose();
+      },
+      { signal },
+    );
+
+    el.btnUnsavedContinue.addEventListener(
+      'click',
+      () => {
+        el.pomoUnsavedBar.classList.add('hidden');
+      },
+      { signal },
+    );
+
+    el.btnPomoSound.addEventListener(
+      'click',
+      () => {
+        const state = deps.getState();
+        state.pomodoroConfig.soundEnabled = !state.pomodoroConfig.soundEnabled;
+        deps.persist();
+        syncSoundButton();
+        pomodoro?.configure(state.pomodoroConfig);
+      },
+      { signal },
+    );
+
+    el.btnPomoSettings.addEventListener(
+      'click',
+      () => {
+        const isHidden = el.pomoSettingsPanel.classList.contains('hidden');
+        el.pomoSettingsPanel.classList.toggle('hidden', !isHidden);
+        el.btnPomoSettings.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+      },
+      { signal },
+    );
+
+    for (const btn of el.pomoPresetButtons) {
+      btn.addEventListener(
+        'click',
+        () => {
+          const preset = btn.getAttribute('data-pomo-preset');
+          if (!preset) {
+            return;
+          }
+          const [focus, shortBreak, longBreak] = preset.split(',');
+          if (focus) {
+            el.cfgFocusMin.value = focus;
+          }
+          if (shortBreak) {
+            el.cfgShortMin.value = shortBreak;
+          }
+          if (longBreak) {
+            el.cfgLongMin.value = longBreak;
+          }
+        },
+        { signal },
+      );
+    }
+
+    el.btnTestPomoSound.addEventListener(
+      'click',
+      () => {
+        pomodoro?.playChime(true);
+      },
+      { signal },
+    );
+
+    el.btnSavePomoConfig.addEventListener(
+      'click',
+      () => {
+        const state = deps.getState();
+        state.pomodoroConfig.focusMin = Math.min(
+          120,
+          Math.max(1, Math.round(Number(el.cfgFocusMin.value) || 25)),
+        );
+        state.pomodoroConfig.shortBreakMin = Math.min(
+          60,
+          Math.max(1, Math.round(Number(el.cfgShortMin.value) || 5)),
+        );
+        state.pomodoroConfig.longBreakMin = Math.min(
+          90,
+          Math.max(1, Math.round(Number(el.cfgLongMin.value) || 15)),
+        );
+        deps.persist();
+        syncConfigInputs();
+        pomodoro?.configure(state.pomodoroConfig);
+        deps.onConfigChanged();
+        el.pomoSettingsPanel.classList.add('hidden');
+        el.btnPomoSettings.setAttribute('aria-expanded', 'false');
+      },
+      { signal },
+    );
+
+    for (const tab of el.pomoTabs) {
+      tab.addEventListener(
+        'click',
+        () => {
+          const mode = tab.getAttribute('data-pomo-mode');
+          if (!pomodoro || !isPomodoroMode(mode)) {
+            return;
+          }
+          el.pomoCompleteBanner.classList.add('hidden');
+          el.pomoUnsavedBar.classList.add('hidden');
+          pomodoro.setMode(mode);
+        },
+        { signal },
+      );
+    }
+
+    el.btnPomoToggle.addEventListener(
+      'click',
+      () => {
+        if (!pomodoro) {
+          return;
+        }
+        el.pomoCompleteBanner.classList.add('hidden');
+        el.pomoUnsavedBar.classList.add('hidden');
+        if (pomodoro.getState().isRunning) {
+          pomodoro.pause();
+        } else {
+          pomodoro.start();
+        }
+      },
+      { signal },
+    );
+
+    el.btnPomoReset.addEventListener(
+      'click',
+      () => {
+        if (!pomodoro) {
+          return;
+        }
+        el.pomoCompleteBanner.classList.add('hidden');
+        el.pomoUnsavedBar.classList.add('hidden');
+        pomodoro.reset({ clearUnsaved: false });
+      },
+      { signal },
+    );
+
+    el.btnPomoSaveExit.addEventListener('click', handleSaveAndExit, { signal });
+
+    el.btnPomoNextAction.addEventListener(
+      'click',
+      () => {
+        if (!pomodoro) {
+          return;
+        }
+        el.pomoCompleteBanner.classList.add('hidden');
+        pomodoro.setMode(suggestedNextMode);
+        pomodoro.start();
+      },
+      { signal },
+    );
+  }
+
+  function init(): void {
+    el.pomoRingProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+    el.pomoRingProgress.style.strokeDashoffset = '0';
+  }
+
+  function destroy(): void {
+    pomodoro?.destroy();
+    pomodoro = null;
+    activeSubjectId = null;
+    document.body.style.overflow = '';
+  }
+
+  return { open, bindEvents, init, destroy };
+}

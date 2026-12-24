@@ -1,0 +1,210 @@
+import type { StepName } from '../domain/types';
+
+export interface AppElements {
+  stepper: HTMLElement;
+  stepNavButtons: NodeListOf<HTMLButtonElement>;
+  headerActions: HTMLElement;
+  btnHeaderEdit: HTMLButtonElement;
+  btnHeaderReset: HTMLButtonElement;
+  btnThemeToggle: HTMLButtonElement;
+  iconThemeMoon: SVGElement;
+  iconThemeSun: SVGElement;
+  themeToggleLabel: HTMLElement;
+
+  sections: Record<StepName, HTMLElement>;
+
+  // Step 1
+  hoursForm: HTMLFormElement;
+  weeklyHoursInput: HTMLInputElement;
+  hoursError: HTMLElement;
+  presetChips: NodeListOf<HTMLButtonElement>;
+
+  // Step 2
+  setupHoursDisplay: HTMLElement;
+  btnChangeHours: HTMLButtonElement;
+  subjectForm: HTMLFormElement;
+  subjectNameInput: HTMLInputElement;
+  addDifficultyButtons: NodeListOf<HTMLButtonElement>;
+  addWeightButtons: NodeListOf<HTMLButtonElement>;
+  subjectError: HTMLElement;
+  setupSubjectCount: HTMLElement;
+  setupTotalPreview: HTMLElement;
+  setupSubjectsEmpty: HTMLElement;
+  setupSubjectsList: HTMLUListElement;
+  btnBackToHours: HTMLButtonElement;
+  btnGoDashboard: HTMLButtonElement;
+
+  // Step 3
+  resetConfirmBar: HTMLElement;
+  btnConfirmReset: HTMLButtonElement;
+  btnCancelReset: HTMLButtonElement;
+  btnDashboardEditHours: HTMLButtonElement;
+  kpiWeeklyGoal: HTMLElement;
+  kpiGoalMeta: HTMLElement;
+  kpiStudiedPercent: HTMLElement;
+  kpiStudiedTime: HTMLElement;
+  kpiStudiedBar: HTMLElement;
+  kpiSubjectCount: HTMLElement;
+  kpiPomodoroTotal: HTMLElement;
+  distributionBar: HTMLElement;
+  distributionLegend: HTMLElement;
+  dashboardSubjectsList: HTMLElement;
+  btnEditCycle: HTMLButtonElement;
+  btnResetWeek: HTMLButtonElement;
+
+  // Pomodoro Modal
+  pomoModal: HTMLElement;
+  pomoDialog: HTMLElement;
+  pomoSubjectDot: HTMLElement;
+  pomoSubjectName: HTMLElement;
+  pomoSubjectDifficulty: HTMLElement;
+  pomoSubjectWeight: HTMLElement;
+  pomoSubjectProgress: HTMLElement;
+  btnPomoSound: HTMLButtonElement;
+  iconSoundOn: SVGElement;
+  iconSoundOff: SVGElement;
+  btnPomoSettings: HTMLButtonElement;
+  pomoSettingsPanel: HTMLElement;
+  pomoPresetButtons: NodeListOf<HTMLButtonElement>;
+  cfgFocusMin: HTMLInputElement;
+  cfgShortMin: HTMLInputElement;
+  cfgLongMin: HTMLInputElement;
+  btnTestPomoSound: HTMLButtonElement;
+  btnSavePomoConfig: HTMLButtonElement;
+  btnPomoClose: HTMLButtonElement;
+
+  pomoUnsavedBar: HTMLElement;
+  pomoUnsavedText: HTMLElement;
+  btnUnsavedSave: HTMLButtonElement;
+  btnUnsavedDiscard: HTMLButtonElement;
+  btnUnsavedContinue: HTMLButtonElement;
+
+  pomoTabs: NodeListOf<HTMLButtonElement>;
+  pomoRingProgress: SVGCircleElement;
+  pomoClock: HTMLElement;
+  pomoStatus: HTMLElement;
+  pomoSessionCount: HTMLElement;
+
+  pomoCompleteBanner: HTMLElement;
+  pomoCompleteText: HTMLElement;
+  btnPomoNextAction: HTMLButtonElement;
+
+  btnPomoReset: HTMLButtonElement;
+  btnPomoToggle: HTMLButtonElement;
+  btnPomoSaveExit: HTMLButtonElement;
+}
+
+function getById<T extends Element>(root: ParentNode, id: string): T {
+  const el =
+    root instanceof Document ? root.getElementById(id) : root.querySelector(`#${CSS.escape(id)}`);
+  if (!el) {
+    throw new Error(`Required DOM element not found: #${id}`);
+  }
+  return el as T;
+}
+
+function queryRequired<T extends Element>(root: ParentNode, selector: string): T {
+  const el = root.querySelector<T>(selector);
+  if (!el) {
+    throw new Error(`Required DOM element not found: ${selector}`);
+  }
+  return el;
+}
+
+export function queryAppElements(root: Document = document): AppElements {
+  return {
+    stepper: getById<HTMLElement>(root, 'stepper'),
+    stepNavButtons: root.querySelectorAll<HTMLButtonElement>('[data-step-nav]'),
+    headerActions: getById<HTMLElement>(root, 'header-actions'),
+    btnHeaderEdit: getById<HTMLButtonElement>(root, 'btn-header-edit'),
+    btnHeaderReset: getById<HTMLButtonElement>(root, 'btn-header-reset'),
+    btnThemeToggle: getById<HTMLButtonElement>(root, 'btn-theme-toggle'),
+    iconThemeMoon: getById<SVGElement>(root, 'icon-theme-moon'),
+    iconThemeSun: getById<SVGElement>(root, 'icon-theme-sun'),
+    themeToggleLabel: getById<HTMLElement>(root, 'theme-toggle-label'),
+
+    sections: {
+      hours: getById<HTMLElement>(root, 'step-hours'),
+      subjects: getById<HTMLElement>(root, 'step-subjects'),
+      dashboard: getById<HTMLElement>(root, 'step-dashboard'),
+    },
+
+    hoursForm: getById<HTMLFormElement>(root, 'hours-form'),
+    weeklyHoursInput: getById<HTMLInputElement>(root, 'weekly-hours-input'),
+    hoursError: getById<HTMLElement>(root, 'hours-error'),
+    presetChips: root.querySelectorAll<HTMLButtonElement>('[data-hours-preset]'),
+
+    setupHoursDisplay: getById<HTMLElement>(root, 'setup-hours-display'),
+    btnChangeHours: getById<HTMLButtonElement>(root, 'btn-change-hours'),
+    subjectForm: getById<HTMLFormElement>(root, 'subject-form'),
+    subjectNameInput: getById<HTMLInputElement>(root, 'subject-name-input'),
+    addDifficultyButtons: root.querySelectorAll<HTMLButtonElement>(
+      '#add-difficulty-control [data-difficulty]',
+    ),
+    addWeightButtons: root.querySelectorAll<HTMLButtonElement>('#add-weight-control [data-weight]'),
+    subjectError: getById<HTMLElement>(root, 'subject-error'),
+    setupSubjectCount: getById<HTMLElement>(root, 'setup-subject-count'),
+    setupTotalPreview: getById<HTMLElement>(root, 'setup-total-preview'),
+    setupSubjectsEmpty: getById<HTMLElement>(root, 'setup-subjects-empty'),
+    setupSubjectsList: getById<HTMLUListElement>(root, 'setup-subjects-list'),
+    btnBackToHours: getById<HTMLButtonElement>(root, 'btn-back-to-hours'),
+    btnGoDashboard: getById<HTMLButtonElement>(root, 'btn-go-dashboard'),
+
+    resetConfirmBar: getById<HTMLElement>(root, 'reset-confirm-bar'),
+    btnConfirmReset: getById<HTMLButtonElement>(root, 'btn-confirm-reset'),
+    btnCancelReset: getById<HTMLButtonElement>(root, 'btn-cancel-reset'),
+    btnDashboardEditHours: getById<HTMLButtonElement>(root, 'btn-dashboard-edit-hours'),
+    kpiWeeklyGoal: getById<HTMLElement>(root, 'kpi-weekly-goal'),
+    kpiGoalMeta: getById<HTMLElement>(root, 'kpi-goal-meta'),
+    kpiStudiedPercent: getById<HTMLElement>(root, 'kpi-studied-percent'),
+    kpiStudiedTime: getById<HTMLElement>(root, 'kpi-studied-time'),
+    kpiStudiedBar: getById<HTMLElement>(root, 'kpi-studied-bar'),
+    kpiSubjectCount: getById<HTMLElement>(root, 'kpi-subject-count'),
+    kpiPomodoroTotal: getById<HTMLElement>(root, 'kpi-pomodoro-total'),
+    distributionBar: getById<HTMLElement>(root, 'distribution-bar'),
+    distributionLegend: getById<HTMLElement>(root, 'distribution-legend'),
+    dashboardSubjectsList: getById<HTMLElement>(root, 'dashboard-subjects-list'),
+    btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
+    btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),
+
+    pomoModal: getById<HTMLElement>(root, 'pomodoro-modal'),
+    pomoDialog: queryRequired<HTMLElement>(root, '.pomo-dialog'),
+    pomoSubjectDot: getById<HTMLElement>(root, 'pomo-subject-dot'),
+    pomoSubjectName: getById<HTMLElement>(root, 'pomo-subject-name'),
+    pomoSubjectDifficulty: getById<HTMLElement>(root, 'pomo-subject-difficulty'),
+    pomoSubjectWeight: getById<HTMLElement>(root, 'pomo-subject-weight'),
+    pomoSubjectProgress: getById<HTMLElement>(root, 'pomo-subject-progress'),
+    btnPomoSound: getById<HTMLButtonElement>(root, 'btn-pomo-sound'),
+    iconSoundOn: getById<SVGElement>(root, 'icon-sound-on'),
+    iconSoundOff: getById<SVGElement>(root, 'icon-sound-off'),
+    btnPomoSettings: getById<HTMLButtonElement>(root, 'btn-pomo-settings'),
+    pomoSettingsPanel: getById<HTMLElement>(root, 'pomo-settings-panel'),
+    pomoPresetButtons: root.querySelectorAll<HTMLButtonElement>('[data-pomo-preset]'),
+    cfgFocusMin: getById<HTMLInputElement>(root, 'cfg-focus-min'),
+    cfgShortMin: getById<HTMLInputElement>(root, 'cfg-short-min'),
+    cfgLongMin: getById<HTMLInputElement>(root, 'cfg-long-min'),
+    btnTestPomoSound: getById<HTMLButtonElement>(root, 'btn-test-pomo-sound'),
+    btnSavePomoConfig: getById<HTMLButtonElement>(root, 'btn-save-pomo-config'),
+    btnPomoClose: getById<HTMLButtonElement>(root, 'btn-pomo-close'),
+
+    pomoUnsavedBar: getById<HTMLElement>(root, 'pomo-unsaved-bar'),
+    pomoUnsavedText: getById<HTMLElement>(root, 'pomo-unsaved-text'),
+    btnUnsavedSave: getById<HTMLButtonElement>(root, 'btn-unsaved-save'),
+    btnUnsavedDiscard: getById<HTMLButtonElement>(root, 'btn-unsaved-discard'),
+    btnUnsavedContinue: getById<HTMLButtonElement>(root, 'btn-unsaved-continue'),
+
+    pomoTabs: root.querySelectorAll<HTMLButtonElement>('[data-pomo-mode]'),
+    pomoRingProgress: getById<SVGCircleElement>(root, 'pomo-ring-progress'),
+    pomoClock: getById<HTMLElement>(root, 'pomo-clock'),
+    pomoStatus: getById<HTMLElement>(root, 'pomo-status'),
+    pomoSessionCount: getById<HTMLElement>(root, 'pomo-session-count'),
+
+    pomoCompleteBanner: getById<HTMLElement>(root, 'pomo-complete-banner'),
+    pomoCompleteText: getById<HTMLElement>(root, 'pomo-complete-text'),
+    btnPomoNextAction: getById<HTMLButtonElement>(root, 'btn-pomo-next-action'),
+
+    btnPomoReset: getById<HTMLButtonElement>(root, 'btn-pomo-reset'),
+    btnPomoToggle: getById<HTMLButtonElement>(root, 'btn-pomo-toggle'),
+    btnPomoSaveExit: getById<HTMLButtonElement>(root, 'btn-pomo-save-exit'),
+  };
+}

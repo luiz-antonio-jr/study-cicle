@@ -19,9 +19,35 @@ Aplicação **desktop (Linux e Windows via Tauri v2)** e **web** para planejar s
 
 ---
 
+## Desenvolvimento e testes (Frontend)
+
+### Pré-requisitos
+- Node.js 22+ e npm
+
+### Comandos principais
+```bash
+# Instalar dependências
+npm ci
+
+# Servidor de desenvolvimento (Vite)
+npm run dev
+
+# Executar lint/formatação (Biome), typecheck (TypeScript) e testes (Vitest)
+npm run check
+
+# Rodar apenas os testes com cobertura
+npm run test:coverage
+
+# Gerar build de produção em dist/
+npm run build
+```
+
+---
+
 ## Como usar no Desktop (Linux)
 
 ### Pré-requisitos (desenvolvimento/compilação)
+- Node.js 22+ e npm
 - Rust (`rustc` / `cargo`)
 - `tauri-cli` v2 (`cargo install tauri-cli --version "^2" --locked`)
 - Bibliotecas do sistema: `webkit2gtk-4.1`, `gtk3`, `libsoup3`, `openssl`, `librsvg`
@@ -29,6 +55,11 @@ Aplicação **desktop (Linux e Windows via Tauri v2)** e **web** para planejar s
 ### Rodar em modo desenvolvimento
 ```bash
 cargo tauri dev
+```
+
+### Rodar testes unitários em Rust
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 ### Gerar instaladores Linux
@@ -85,23 +116,32 @@ Os instaladores originais também são gerados em:
 
 ## Como usar a versão Web
 
-1. **Direto no navegador:** abra `web/index.html`.
-2. **Via servidor local (Python):**
+1. **Modo desenvolvimento (Vite):**
 ```bash
-python3 -m http.server 8000 --directory web
+npm run dev
 ```
-Depois acesse `http://localhost:8000`.
+2. **Build de produção + preview local:**
+```bash
+npm run build
+npm run preview
+```
 
 ---
 
 ## Estrutura do projeto
 
-- `web/` — interface única compartilhada por **Web**, **Linux** e **Windows** (HTML, CSS e JS)
-  - `index.html`, `css/styles.css`, `js/theme-init.js`, `js/cycle.js`, `js/storage.js`, `js/pomodoro.js`, `js/app.js`
-- `src-tauri/` — projeto desktop Tauri v2 (Linux e Windows)
+- `index.html`, `public/theme-init.js` — entrada HTML do Vite e script de prevenção de flash de tema
+- `src/` — frontend em **TypeScript estrito** com arquitetura em camadas
+  - `domain/` — tipos, formatadores, validação e cálculo proporcional do ciclo (lógica pura + testes `*.test.ts`)
+  - `services/` — adaptadores de `localStorage`, tema e alarme (Tauri / Web Audio / `<audio>`) + testes
+  - `pomodoro/` — máquina de estados do cronômetro Pomodoro + testes com fake timers
+  - `ui/` — módulos de DOM, ícones SVG seguros, etapas do fluxo e modal Pomodoro + testes de integração
+  - `styles/main.css` — estilos CSS empacotados pelo Vite
+- `src-tauri/` — projeto desktop Tauri v2 (Linux e Windows) com testes unitários em Rust
   - `tauri.conf.json`, `Cargo.toml`, `build.rs`, `src/main.rs`, `src/lib.rs`, `capabilities/default.json`, `icons/`
 - `assets/app-icon.svg` — ícone vetorial fonte
 - `packaging/arch/` — `PKGBUILD` e arquivo `.desktop` nativo para CachyOS / Arch Linux
 - `instaladores/` — pasta local para organizar os instaladores `linux/` (`.pkg.tar.zst`, `.deb`, `.rpm`) e `windows/` (`.exe`, `.msi`); os binários são ignorados pelo `.gitignore`
 - `scripts/` — utilitários `collect-linux-installers.sh`, `build-windows-from-linux.sh` e `build-windows.ps1`
+- `.github/workflows/ci.yml` — CI de qualidade (Biome, `tsc`, Vitest, Vite build e `cargo test`)
 - `.github/workflows/build-installers.yml` — workflow de build automático para Linux e Windows
