@@ -42,6 +42,21 @@ npm run test:coverage
 npm run build
 ```
 
+### Testes End-to-End (Playwright)
+Os testes E2E executam contra o build de produção (`dist/`) servido via `vite preview`.
+
+```bash
+# Instalar o navegador Chromium do Playwright (apenas na primeira vez)
+npx playwright install chromium
+
+# Gerar o build e rodar a suíte E2E
+npm run test:e2e
+
+# Abrir o modo interativo (UI) ou visualizar o relatório HTML
+npm run test:e2e:ui
+npm run test:e2e:report
+```
+
 ---
 
 ## Como usar no Desktop (Linux)
@@ -137,6 +152,7 @@ npm run preview
   - `pomodoro/` — máquina de estados do cronômetro Pomodoro + testes com fake timers
   - `ui/` — módulos de DOM, ícones SVG seguros, etapas do fluxo e modal Pomodoro + testes de integração
   - `styles/main.css` — estilos CSS empacotados pelo Vite
+- `playwright.config.ts`, `e2e/` — configuração e suíte de testes E2E com Playwright contra `dist/` via `vite preview`
 - `src-tauri/` — projeto desktop Tauri v2 (Linux e Windows) com testes unitários em Rust
   - `tauri.conf.json`, `Cargo.toml`, `build.rs`, `src/main.rs`, `src/lib.rs`, `capabilities/default.json`, `icons/`
 - `assets/app-icon.svg` — ícone vetorial fonte
@@ -144,7 +160,7 @@ npm run preview
 - `instaladores/` — pasta local para organizar os instaladores `linux/` (`.pkg.tar.zst`, `.deb`, `.rpm`) e `windows/` (`.exe`, `.msi`); os binários são ignorados pelo `.gitignore`
 - `scripts/` — utilitários `collect-linux-installers.sh`, `build-windows-from-linux.sh` e `build-windows.ps1`
 - `.github/ISSUE_TEMPLATE/` — templates de issues para o Kanban (`kanban-task.yml`, `bug-report.yml` e `config.yml`)
-- `.github/workflows/ci.yml` — CI de qualidade (Biome, `tsc`, Vitest, Vite build e `cargo test`)
+- `.github/workflows/ci.yml` — CI de qualidade (Biome, `tsc`, Vitest, Vite build, Playwright E2E e `cargo test`)
 - `.github/workflows/build-installers.yml` — workflow de build automático para Linux e Windows
 - `ROADMAP.md` — quadro Kanban e roadmap público sincronizado com as GitHub Issues
 
