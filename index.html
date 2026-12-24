@@ -24,17 +24,17 @@
 
       <div class="header-right">
         <nav class="stepper" id="stepper" aria-label="Etapas do ciclo">
-          <button type="button" class="step-pill" data-step-nav="hours" aria-keyshortcuts="Alt+1">
+          <button type="button" class="step-pill" data-step-nav="hours">
             <span class="step-num">1</span>
             <span class="step-label">Horas semanais</span>
           </button>
           <span class="step-sep" aria-hidden="true">›</span>
-          <button type="button" class="step-pill" data-step-nav="subjects" aria-keyshortcuts="Alt+2">
+          <button type="button" class="step-pill" data-step-nav="subjects">
             <span class="step-num">2</span>
             <span class="step-label">Matérias</span>
           </button>
           <span class="step-sep" aria-hidden="true">›</span>
-          <button type="button" class="step-pill" data-step-nav="dashboard" aria-keyshortcuts="Alt+3">
+          <button type="button" class="step-pill" data-step-nav="dashboard">
             <span class="step-num">3</span>
             <span class="step-label">Seu ciclo</span>
           </button>
@@ -42,8 +42,8 @@
 
         <div class="header-actions hidden" id="header-actions">
           <nav class="view-nav" aria-label="Visualizações do aplicativo">
-            <button type="button" class="view-nav-btn active" id="btn-nav-dashboard" data-view-nav="dashboard" aria-current="page" aria-keyshortcuts="Alt+3">Seu ciclo</button>
-            <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution" aria-keyshortcuts="Alt+4">Evolução</button>
+            <button type="button" class="view-nav-btn active" id="btn-nav-dashboard" data-view-nav="dashboard" aria-current="page">Seu ciclo</button>
+            <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution">Evolução</button>
           </nav>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-header-edit">Editar ciclo</button>
           <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-header-reset">Zerar semana</button>
@@ -456,11 +456,6 @@
         </div>
       </section>
     </main>
-    <footer class="app-footer">
-      <p class="app-shortcuts-hint" id="app-shortcuts-hint">
-        Atalhos de navegação: <kbd>Alt+1</kbd> Horas · <kbd>Alt+2</kbd> Matérias · <kbd>Alt+3</kbd> Ciclo · <kbd>Alt+4</kbd> Evolução
-      </p>
-    </footer>
     <p id="reorder-status" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
   </div>
 
@@ -501,7 +496,7 @@
             </svg>
           </button>
 
-          <button type="button" class="icon-btn" id="btn-pomo-close" aria-label="Fechar Pomodoro" aria-keyshortcuts="Escape" title="Fechar">
+          <button type="button" class="icon-btn" id="btn-pomo-close" aria-label="Fechar Pomodoro" title="Fechar">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -517,15 +512,6 @@
           <button type="button" class="btn btn-primary btn-sm" id="btn-unsaved-save">Salvar e sair</button>
           <button type="button" class="btn btn-danger btn-sm" id="btn-unsaved-discard">Descartar</button>
           <button type="button" class="btn btn-pomo-ghost btn-sm" id="btn-unsaved-continue">Continuar</button>
-        </div>
-      </div>
-
-      <!-- Reset block confirmation -->
-      <div class="pomo-banner pomo-banner-warn hidden" id="pomo-reset-confirm-bar" role="alert">
-        <span id="pomo-reset-confirm-text">Reiniciar o bloco atual para o tempo inicial?</span>
-        <div class="pomo-banner-actions">
-          <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-pomo-reset">Sim, reiniciar</button>
-          <button type="button" class="btn btn-pomo-ghost btn-sm" id="btn-cancel-pomo-reset">Cancelar</button>
         </div>
       </div>
 
@@ -598,8 +584,8 @@
 
       <!-- Main controls -->
       <div class="pomo-controls">
-        <button type="button" class="btn btn-pomo-ghost" id="btn-pomo-reset" aria-keyshortcuts="r">Reiniciar</button>
-        <button type="button" class="btn btn-pomo-primary" id="btn-pomo-toggle" aria-keyshortcuts="Space">Iniciar</button>
+        <button type="button" class="btn btn-pomo-ghost" id="btn-pomo-reset">Reiniciar</button>
+        <button type="button" class="btn btn-pomo-primary" id="btn-pomo-toggle">Iniciar</button>
         <button type="button" class="btn btn-pomo-save" id="btn-pomo-save-exit" disabled>Salvar e sair</button>
       </div>
 
@@ -607,9 +593,6 @@
       <div class="pomo-checklist-slot" id="pomo-checklist-container"></div>
 
       <p class="pomo-note">Apenas o tempo em <strong>Foco</strong> conta nas horas líquidas.</p>
-      <p class="pomo-shortcuts-hint" id="pomo-shortcuts-hint">
-        Atalhos: <kbd>Espaço</kbd> iniciar/pausar · <kbd>R</kbd> reiniciar · <kbd>Esc</kbd> fechar
-      </p>
     </div>
   </div>
 
@@ -623,7 +606,7 @@
             Personalize os valores usados na fórmula <code>Índice = Dificuldade × Peso</code>.
           </p>
         </div>
-        <button type="button" class="icon-btn" id="btn-close-cycle-config" aria-label="Fechar configuração de pesos" aria-keyshortcuts="Escape" title="Fechar">
+        <button type="button" class="icon-btn" id="btn-close-cycle-config" aria-label="Fechar configuração de pesos" title="Fechar">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>

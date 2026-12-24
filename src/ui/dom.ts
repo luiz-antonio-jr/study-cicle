@@ -128,11 +128,6 @@ export interface AppElements {
   btnUnsavedDiscard: HTMLButtonElement;
   btnUnsavedContinue: HTMLButtonElement;
 
-  pomoResetConfirmBar: HTMLElement;
-  pomoResetConfirmText: HTMLElement;
-  btnConfirmPomoReset: HTMLButtonElement;
-  btnCancelPomoReset: HTMLButtonElement;
-
   pomoTabs: NodeListOf<HTMLButtonElement>;
   pomoRingProgress: SVGCircleElement;
   pomoOvertimeBadge: HTMLElement;
@@ -315,11 +310,6 @@ export function queryAppElements(root: Document = document): AppElements {
     btnUnsavedSave: getById<HTMLButtonElement>(root, 'btn-unsaved-save'),
     btnUnsavedDiscard: getById<HTMLButtonElement>(root, 'btn-unsaved-discard'),
     btnUnsavedContinue: getById<HTMLButtonElement>(root, 'btn-unsaved-continue'),
-
-    pomoResetConfirmBar: getById<HTMLElement>(root, 'pomo-reset-confirm-bar'),
-    pomoResetConfirmText: getById<HTMLElement>(root, 'pomo-reset-confirm-text'),
-    btnConfirmPomoReset: getById<HTMLButtonElement>(root, 'btn-confirm-pomo-reset'),
-    btnCancelPomoReset: getById<HTMLButtonElement>(root, 'btn-cancel-pomo-reset'),
 
     pomoTabs: root.querySelectorAll<HTMLButtonElement>('[data-pomo-mode]'),
     pomoRingProgress: getById<SVGCircleElement>(root, 'pomo-ring-progress'),

@@ -53,7 +53,6 @@ import {
   renderEvolutionStep,
 } from './evolution-step';
 import { bindHoursStepEvents, renderHoursStep } from './hours-step';
-import { getNavigationStepFromShortcut } from './keyboard-shortcuts';
 import { createPomodoroModalController } from './pomodoro-modal';
 import { announceReorder, type ReorderFocusTarget, restoreReorderFocus } from './subject-reorder';
 import { bindSubjectsStepEvents, renderSubjectsStep, showSubjectError } from './subjects-step';
@@ -832,44 +831,21 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   document.addEventListener(
     'keydown',
     (event) => {
-      if (event.defaultPrevented) {
-        return;
-      }
-      if (event.key === 'Escape') {
-        if (
-          openColorPickerSubjectId !== null &&
-          !cycleConfigModal.isOpen() &&
-          !pomodoroModal.isOpen()
-        ) {
-          openColorPickerSubjectId = null;
-          if (state.step === 'subjects') {
-            renderSubjects();
-          } else if (state.step === 'dashboard') {
-            renderDashboard();
-          }
-        }
-        return;
-      }
-
-      if (pomodoroModal.isOpen() || cycleConfigModal.isOpen()) {
-        return;
-      }
-      const shortcutStep = getNavigationStepFromShortcut(event);
-      if (!shortcutStep) {
-        return;
-      }
-      if (shortcutStep === 'dashboard' && state.subjects.length === 0) {
+      if (event.defaultPrevented || event.key !== 'Escape') {
         return;
       }
       if (
-        shortcutStep === 'evolution' &&
-        state.subjects.length === 0 &&
-        state.studySessions.length === 0
+        openColorPickerSubjectId !== null &&
+        !cycleConfigModal.isOpen() &&
+        !pomodoroModal.isOpen()
       ) {
-        return;
+        openColorPickerSubjectId = null;
+        if (state.step === 'subjects') {
+          renderSubjects();
+        } else if (state.step === 'dashboard') {
+          renderDashboard();
+        }
       }
-      event.preventDefault();
-      setStep(shortcutStep);
     },
     { signal },
   );

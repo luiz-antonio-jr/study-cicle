@@ -31,11 +31,6 @@ import {
   restoreChecklistFocus,
 } from './checklist';
 import type { AppElements } from './dom';
-import {
-  isPomodoroResetConfirmationNeeded,
-  shouldHandlePomodoroResetShortcut,
-  shouldHandlePomodoroSpaceShortcut,
-} from './keyboard-shortcuts';
 
 const RING_RADIUS = 104;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -471,7 +466,6 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
 
     el.pomoCompleteBanner.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmBar.classList.add('hidden');
     el.pomoSettingsPanel.classList.add('hidden');
     el.btnPomoSettings.setAttribute('aria-expanded', 'false');
 
@@ -501,7 +495,6 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.pomoChecklistContainer.textContent = '';
     el.pomoModal.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmBar.classList.add('hidden');
     el.pomoCompleteBanner.classList.add('hidden');
     el.appShell.removeAttribute('inert');
     document.body.style.overflow = '';
@@ -527,10 +520,8 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     pomodoro.pause();
     const snap = pomodoro.getState();
     if (snap.unsavedFocusSeconds > 0) {
-      el.pomoResetConfirmBar.classList.add('hidden');
       el.pomoUnsavedText.textContent = `Você tem ${formatClock(snap.unsavedFocusSeconds)} de foco não salvos.`;
       el.pomoUnsavedBar.classList.remove('hidden');
-      el.btnUnsavedSave.focus();
       return;
     }
     finalizeClose();
@@ -553,7 +544,6 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       el.pomoCompleteBanner.classList.add('hidden');
     }
     el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmBar.classList.add('hidden');
     if (snap.isRunning) {
       pomodoro.pause();
     } else {
@@ -573,27 +563,8 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     }
     el.pomoCompleteBanner.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmBar.classList.add('hidden');
     activeOvertimeSessionId = null;
     pomodoro.reset({ clearUnsaved: false });
-  }
-
-  function requestReset(): void {
-    if (!pomodoro) {
-      return;
-    }
-    const snap = pomodoro.getState();
-    if (!isPomodoroResetConfirmationNeeded(snap)) {
-      executeReset();
-      return;
-    }
-    el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmText.textContent =
-      snap.unsavedFocusSeconds > 0
-        ? 'Reiniciar o bloco atual? O tempo já focado continua disponível para salvar.'
-        : 'Reiniciar o bloco atual para o tempo inicial?';
-    el.pomoResetConfirmBar.classList.remove('hidden');
-    el.btnConfirmPomoReset.focus();
   }
 
   function switchTabMode(mode: PomodoroMode): void {
@@ -606,7 +577,6 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     }
     el.pomoCompleteBanner.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
-    el.pomoResetConfirmBar.classList.add('hidden');
     pomodoro.setMode(mode);
   }
 
@@ -648,56 +618,12 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     document.addEventListener(
       'keydown',
       (event) => {
-        if (event.defaultPrevented || !isOpen()) {
+        if (event.defaultPrevented) {
           return;
         }
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          if (!el.pomoResetConfirmBar.classList.contains('hidden')) {
-            el.pomoResetConfirmBar.classList.add('hidden');
-            el.btnPomoReset.focus();
-            return;
-          }
-          if (!el.pomoSettingsPanel.classList.contains('hidden')) {
-            el.pomoSettingsPanel.classList.add('hidden');
-            el.btnPomoSettings.setAttribute('aria-expanded', 'false');
-            el.btnPomoSettings.focus();
-            return;
-          }
-          if (!el.pomoUnsavedBar.classList.contains('hidden')) {
-            el.pomoUnsavedBar.classList.add('hidden');
-            el.btnPomoToggle.focus();
-            return;
-          }
+        if (event.key === 'Escape' && isOpen()) {
           requestClose();
-          return;
         }
-
-        if (
-          shouldHandlePomodoroSpaceShortcut(event, el.btnPomoToggle) &&
-          el.pomoUnsavedBar.classList.contains('hidden') &&
-          el.pomoResetConfirmBar.classList.contains('hidden')
-        ) {
-          event.preventDefault();
-          toggleTimer();
-          return;
-        }
-
-        if (shouldHandlePomodoroResetShortcut(event)) {
-          event.preventDefault();
-          requestReset();
-        }
-      },
-      { signal },
-    );
-
-    el.btnConfirmPomoReset.addEventListener('click', executeReset, { signal });
-
-    el.btnCancelPomoReset.addEventListener(
-      'click',
-      () => {
-        el.pomoResetConfirmBar.classList.add('hidden');
-        el.btnPomoReset.focus();
       },
       { signal },
     );
@@ -817,8 +743,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       { signal },
     );
 
-    const tabList = Array.from(el.pomoTabs);
-    for (const [index, tab] of tabList.entries()) {
+    for (const tab of el.pomoTabs) {
       tab.addEventListener(
         'click',
         () => {
@@ -830,39 +755,11 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         },
         { signal },
       );
-
-      tab.addEventListener(
-        'keydown',
-        (event) => {
-          let nextIndex = -1;
-          if (event.key === 'ArrowRight') {
-            nextIndex = (index + 1) % tabList.length;
-          } else if (event.key === 'ArrowLeft') {
-            nextIndex = (index - 1 + tabList.length) % tabList.length;
-          } else if (event.key === 'Home') {
-            nextIndex = 0;
-          } else if (event.key === 'End') {
-            nextIndex = tabList.length - 1;
-          }
-          if (nextIndex === -1) {
-            return;
-          }
-          const nextTab = tabList[nextIndex];
-          const nextMode = nextTab?.getAttribute('data-pomo-mode') ?? null;
-          if (!nextTab || !isPomodoroMode(nextMode)) {
-            return;
-          }
-          event.preventDefault();
-          nextTab.focus();
-          switchTabMode(nextMode);
-        },
-        { signal },
-      );
     }
 
     el.btnPomoToggle.addEventListener('click', toggleTimer, { signal });
 
-    el.btnPomoReset.addEventListener('click', requestReset, { signal });
+    el.btnPomoReset.addEventListener('click', executeReset, { signal });
 
     el.btnPomoSaveExit.addEventListener('click', handleSaveAndExit, { signal });
 
