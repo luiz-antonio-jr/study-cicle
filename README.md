@@ -97,7 +97,7 @@ Após compilar o binário de release (`cargo tauri build --bundles deb,rpm` ou `
 ```bash
 cd packaging/arch
 makepkg -f
-sudo pacman -U ciclo-de-estudos-0.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ciclo-de-estudos-0.2.0-1-x86_64.pkg.tar.zst
 ```
 Isso instala o executável `/usr/bin/ciclo-de-estudos`, o atalho no menu de aplicativos (`.desktop`) e os ícones em `/usr/share/icons/hicolor/`.
 
