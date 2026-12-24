@@ -5,8 +5,10 @@ import {
   updateChecklistItemText,
 } from '../domain/checklist';
 import {
+  calculateCycle,
   DEFAULT_WEIGHT,
   getDefaultCycleConfig,
+  getNextSuggestedSubject,
   isDifficultyKey,
   moveSubjectByDirection,
   normalizeHexColor,
@@ -35,6 +37,7 @@ import type { AlarmService } from '../services/alarm';
 import type { NotificationService } from '../services/notifications';
 import { loadState, saveState } from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
+import { createTrayService, type TrayService } from '../services/tray';
 import {
   type ChecklistCallbacks,
   type ChecklistFocusTarget,
@@ -59,6 +62,7 @@ export interface CreateAppOptions {
   root?: Document;
   alarmService?: AlarmService;
   notificationService?: NotificationService;
+  trayService?: TrayService;
 }
 
 export interface AppController {
@@ -76,6 +80,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   const { signal } = abortController;
 
   const state: AppState = loadState();
+  const trayService = options.trayService ?? createTrayService();
+  let unlistenTrayToggle: (() => void) | null = null;
+  let isDestroyed = false;
   let selectedAddDifficulty: DifficultyKey = 'medium';
   let selectedAddWeight = DEFAULT_WEIGHT;
   let selectedAddColor = pickNextColor(state.subjects);
@@ -259,6 +266,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     persist,
     alarmService: options.alarmService,
     notificationService: options.notificationService,
+    trayService,
     onSubjectProgressChanged: () => {
       if (state.step === 'dashboard') {
         renderDashboard();
@@ -866,15 +874,90 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     { signal },
   );
 
+  function syncTrayPreferenceUi(): void {
+    const enabled = Boolean(state.minimizeToTray);
+    const available = trayService.isAvailable();
+    el.btnTrayToggle.classList.toggle('hidden', !available);
+    el.pomoTraySettingRow.classList.toggle('hidden', !available);
+    el.btnTrayToggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    const actionLabel = enabled
+      ? 'Minimizar para a bandeja ao fechar: ativado'
+      : 'Minimizar para a bandeja ao fechar: desativado';
+    el.btnTrayToggle.setAttribute('aria-label', actionLabel);
+    el.btnTrayToggle.title = actionLabel;
+    el.trayToggleLabel.textContent = enabled ? 'Bandeja' : 'Fechar';
+    el.cfgMinimizeToTray.checked = enabled;
+  }
+
+  function updateMinimizeToTray(enabled: boolean): void {
+    state.minimizeToTray = enabled;
+    persist();
+    syncTrayPreferenceUi();
+    void trayService.setMinimizeToTray(enabled);
+  }
+
+  el.btnTrayToggle.addEventListener(
+    'click',
+    () => {
+      updateMinimizeToTray(!state.minimizeToTray);
+    },
+    { signal },
+  );
+
+  el.cfgMinimizeToTray.addEventListener(
+    'change',
+    () => {
+      updateMinimizeToTray(el.cfgMinimizeToTray.checked);
+    },
+    { signal },
+  );
+
+  if (trayService.isAvailable()) {
+    void trayService.setMinimizeToTray(state.minimizeToTray);
+    void trayService
+      .onTogglePomodoro(() => {
+        if (isDestroyed) {
+          return;
+        }
+        if (pomodoroModal.isOpen()) {
+          pomodoroModal.toggleFromExternal();
+          return;
+        }
+        const calc = calculateCycle(
+          state.weeklyHours,
+          state.subjects,
+          state.pomodoroConfig.focusMin,
+          state.cycleConfig,
+        );
+        const suggestion = getNextSuggestedSubject(calc.items);
+        if (!suggestion) {
+          return;
+        }
+        pomodoroModal.open(suggestion.subject.id);
+        pomodoroModal.toggleFromExternal();
+      })
+      .then((unlisten) => {
+        if (isDestroyed) {
+          unlisten();
+          return;
+        }
+        unlistenTrayToggle = unlisten;
+      });
+  }
+
   cycleConfigModal.bindEvents(signal);
   pomodoroModal.bindEvents(signal);
 
   applyTheme();
+  syncTrayPreferenceUi();
   pomodoroModal.init();
   render();
 
   return {
     destroy: () => {
+      isDestroyed = true;
+      unlistenTrayToggle?.();
+      unlistenTrayToggle = null;
       abortController.abort();
       cycleConfigModal.destroy();
       pomodoroModal.destroy();

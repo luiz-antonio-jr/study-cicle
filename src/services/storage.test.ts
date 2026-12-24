@@ -33,6 +33,7 @@ describe('storage', () => {
       subjects: [],
       studySessions: [],
       theme: null,
+      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 25,
         shortBreakMin: 5,
@@ -203,6 +204,7 @@ describe('storage', () => {
       subjects: [],
       studySessions: [],
       theme: 'dark',
+      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 50,
         shortBreakMin: 5,
@@ -298,6 +300,7 @@ describe('storage', () => {
         },
       ],
       theme: 'light',
+      minimizeToTray: false,
       pomodoroConfig: {
         focusMin: 30,
         shortBreakMin: 5,

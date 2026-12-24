@@ -22,6 +22,7 @@ import {
   type NotificationPermissionStatus,
   type NotificationService,
 } from '../services/notifications';
+import type { TrayService } from '../services/tray';
 import {
   type ChecklistCallbacks,
   type ChecklistFocusTarget,
@@ -50,6 +51,7 @@ export interface PomodoroModalDeps {
   persist(): void;
   alarmService?: AlarmService;
   notificationService?: NotificationService;
+  trayService?: TrayService;
   onSubjectProgressChanged(): void;
   onConfigChanged(): void;
   checklistCallbacks: ChecklistCallbacks;
@@ -321,6 +323,14 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       const subject = findSubject(activeSubjectId);
       const prefix = subject ? `${subject.name} — ` : '';
       document.title = `${formattedClock} • ${prefix}${BASE_TITLE}`;
+      void deps.trayService?.syncStatus({
+        isOpen: true,
+        isRunning: snap.isRunning,
+        isOvertime: snap.isOvertime,
+        mode: snap.mode,
+        clockText: formattedClock,
+        subjectName: subject?.name ?? null,
+      });
     }
   }
 
@@ -496,6 +506,14 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.appShell.removeAttribute('inert');
     document.body.style.overflow = '';
     document.title = BASE_TITLE;
+    void deps.trayService?.syncStatus({
+      isOpen: false,
+      isRunning: false,
+      isOvertime: false,
+      mode: 'focus',
+      clockText: '',
+      subjectName: null,
+    });
     if (lastFocusedElement instanceof HTMLElement) {
       lastFocusedElement.focus();
     }
@@ -879,6 +897,14 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     activeSubjectId = null;
     el.appShell.removeAttribute('inert');
     document.body.style.overflow = '';
+    void deps.trayService?.syncStatus({
+      isOpen: false,
+      isRunning: false,
+      isOvertime: false,
+      mode: 'focus',
+      clockText: '',
+      subjectName: null,
+    });
   }
 
   return { open, isOpen, toggleFromExternal: toggleTimer, bindEvents, init, destroy };

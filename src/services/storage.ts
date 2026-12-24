@@ -51,6 +51,7 @@ export function getDefaultState(): AppState {
     subjects: [],
     studySessions: [],
     theme: null,
+    minimizeToTray: true,
     pomodoroConfig: {
       focusMin: 25,
       shortBreakMin: 5,
@@ -153,6 +154,8 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
     }
 
     const theme: ThemePreference = isThemeMode(record.theme) ? record.theme : null;
+    const minimizeToTray =
+      typeof record.minimizeToTray === 'boolean' ? record.minimizeToTray : defaults.minimizeToTray;
 
     return {
       step,
@@ -160,6 +163,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
       subjects,
       studySessions,
       theme,
+      minimizeToTray,
       pomodoroConfig: sanitizeConfig(record.pomodoroConfig),
       cycleConfig: sanitizeCycleConfig(record.cycleConfig),
     };

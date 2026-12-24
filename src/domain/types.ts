@@ -172,12 +172,22 @@ export interface MonthlyCalendarGrid {
   monthSessionsCount: number;
 }
 
+export interface TrayPomodoroStatus {
+  isOpen: boolean;
+  isRunning: boolean;
+  isOvertime: boolean;
+  mode: PomodoroMode;
+  clockText: string;
+  subjectName: string | null;
+}
+
 export interface AppState {
   step: StepName;
   weeklyHours: number;
   subjects: Subject[];
   studySessions: StudySession[];
   theme: ThemePreference;
+  minimizeToTray: boolean;
   pomodoroConfig: PomodoroConfig;
   cycleConfig: CycleConfig;
 }
