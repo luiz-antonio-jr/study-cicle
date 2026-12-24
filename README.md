@@ -143,5 +143,17 @@ npm run preview
 - `packaging/arch/` — `PKGBUILD` e arquivo `.desktop` nativo para CachyOS / Arch Linux
 - `instaladores/` — pasta local para organizar os instaladores `linux/` (`.pkg.tar.zst`, `.deb`, `.rpm`) e `windows/` (`.exe`, `.msi`); os binários são ignorados pelo `.gitignore`
 - `scripts/` — utilitários `collect-linux-installers.sh`, `build-windows-from-linux.sh` e `build-windows.ps1`
+- `.github/ISSUE_TEMPLATE/` — templates de issues para o Kanban (`kanban-task.yml`, `bug-report.yml` e `config.yml`)
 - `.github/workflows/ci.yml` — CI de qualidade (Biome, `tsc`, Vitest, Vite build e `cargo test`)
 - `.github/workflows/build-installers.yml` — workflow de build automático para Linux e Windows
+- `ROADMAP.md` — quadro Kanban e roadmap público sincronizado com as GitHub Issues
+
+---
+
+## Roadmap e Kanban
+
+O acompanhamento de tarefas, melhorias e bugs é feito no formato Kanban usando **GitHub Issues**, **labels** (`status:*`, `priority:*`, `area:*`) e este roadmap versionado no repositório:
+
+- **Quadro resumido:** [ROADMAP.md](./ROADMAP.md)
+- **Cards no GitHub Issues:** [Issues do repositório](https://github.com/luiz-antonio-jr/study-cicle/issues)
+- **Board visual (Projects):** [Aba Projects](https://github.com/luiz-antonio-jr/study-cicle/projects)

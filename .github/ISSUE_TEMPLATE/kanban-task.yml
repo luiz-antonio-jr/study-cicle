@@ -1,0 +1,54 @@
+name: Tarefa do Kanban
+description: Criar um novo card/tarefa para o roadmap do projeto
+title: ""
+labels: ["enhancement", "status: backlog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use este formulário para adicionar uma nova tarefa ao Kanban do **Ciclo de Estudos**.
+        Depois de criada, ajuste a label de status (`status: backlog`, `status: todo`, `status: in-progress` ou `status: done`) conforme o andamento.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Descrição da tarefa
+      description: Explique o objetivo da funcionalidade ou melhoria e o valor para quem usa o app.
+      placeholder: "Ex.: Permitir exportar e importar os dados do ciclo em JSON..."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área principal
+      description: Qual parte do projeto será mais impactada?
+      options:
+        - "area: pomodoro — Cronômetro, alarme sonoro e notificações"
+        - "area: cycle — Cálculo do ciclo, matérias e metas semanais"
+        - "area: storage — Persistência, backup, import/export e histórico"
+        - "area: desktop — App Tauri, instaladores e integração com o SO"
+        - "area: ui — Interface, acessibilidade, atalhos e temas"
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridade sugerida
+      description: Qual a urgência/impacto dessa tarefa?
+      options:
+        - "priority: high — Alta"
+        - "priority: medium — Média"
+        - "priority: low — Baixa"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Critérios de aceitação
+      description: Liste o que precisa estar pronto para considerar o card concluído.
+      value: |
+        - [ ] Implementação principal concluída
+        - [ ] Textos da interface em português (`pt-BR`)
+        - [ ] Testes unitários/integração adicionados
+        - [ ] `npm run check` e `npm run build` passando sem erros
+    validations:
+      required: true
