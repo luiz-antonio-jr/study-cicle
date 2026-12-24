@@ -2453,6 +2453,7 @@ body.is-reordering-subjects * {
   font: inherit;
   cursor: pointer;
   text-align: left;
+  overflow: hidden;
   transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -2469,7 +2470,8 @@ body.is-reordering-subjects * {
 }
 
 .calendar-day-btn[data-day-status="rest"][data-rest-kind="individual"] {
-  border: 1.5px dashed var(--cal-rest-accent);
+  border-color: var(--cal-rest-accent);
+  box-shadow: inset 3px 0 0 var(--cal-rest-accent);
 }
 
 .calendar-day-btn[data-day-status="studied"] {
@@ -2506,6 +2508,10 @@ body.is-reordering-subjects * {
 .calendar-day-btn.is-today {
   border-color: var(--primary-text);
   box-shadow: inset 0 0 0 1px var(--primary-text);
+}
+
+.calendar-day-btn.is-today[data-day-status="rest"][data-rest-kind="individual"] {
+  box-shadow: inset 3px 0 0 var(--cal-rest-accent), inset 0 0 0 1px var(--primary-text);
 }
 
 .calendar-day-btn.is-selected {
@@ -2696,7 +2702,9 @@ body.is-reordering-subjects * {
 
 .calendar-legend-swatch.is-rest-individual {
   background: var(--cal-rest-bg);
-  border: 1.5px dashed var(--cal-rest-accent);
+  border-color: var(--cal-rest-accent);
+  box-shadow: inset 3px 0 0 var(--cal-rest-accent);
+  overflow: hidden;
 }
 
 .calendar-legend-swatch.is-missed {
@@ -3964,8 +3972,7 @@ body.is-reordering-subjects * {
   }
 
   .calendar-day-btn[data-day-status="rest"][data-rest-kind="individual"] {
-    border-width: 2px;
-    border-style: dashed;
+    border-left-width: 4px;
   }
 
   .rest-weekday-btn:focus-visible {
