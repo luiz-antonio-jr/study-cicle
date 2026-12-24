@@ -1,12 +1,11 @@
 import type { ReorderDirection } from '../domain/types';
-import { createChevronDownIcon, createChevronUpIcon } from './icons';
+import { createGripVerticalIcon } from './icons';
 
 export interface ReorderFocusTarget {
   readonly subjectId: string;
-  readonly direction: ReorderDirection;
 }
 
-export interface ReorderButtonsOptions {
+export interface DragHandleOptions {
   subjectId: string;
   subjectName: string;
   index: number;
@@ -21,44 +20,37 @@ export interface DragReorderOptions {
 
 const DRAGGING_BODY_CLASS = 'is-reordering-subjects';
 
-export function createReorderButtons(options: ReorderButtonsOptions): HTMLDivElement {
+export function createDragHandleButton(options: DragHandleOptions): HTMLButtonElement {
   const { subjectId, subjectName, index, total, onMove } = options;
 
-  const group = document.createElement('div');
-  group.className = 'subject-reorder-group';
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', `Reordenar ${subjectName}`);
+  const handleBtn = document.createElement('button');
+  handleBtn.type = 'button';
+  handleBtn.className = 'subject-drag-handle';
+  handleBtn.setAttribute('data-reorder-handle-id', subjectId);
+  handleBtn.setAttribute(
+    'aria-label',
+    `Reordenar ${subjectName}. Arraste ou use as setas para cima e para baixo`,
+  );
+  handleBtn.title = 'Arrastar para reordenar (ou use ↑/↓ com foco)';
+  handleBtn.disabled = total <= 1;
+  handleBtn.appendChild(createGripVerticalIcon());
 
-  const upBtn = document.createElement('button');
-  upBtn.type = 'button';
-  upBtn.className = 'reorder-btn';
-  upBtn.setAttribute('data-reorder-subject-id', subjectId);
-  upBtn.setAttribute('data-reorder-direction', 'up');
-  upBtn.setAttribute('aria-label', `Mover ${subjectName} para cima`);
-  upBtn.title = 'Mover para cima (Alt+↑)';
-  upBtn.disabled = index <= 0;
-  upBtn.appendChild(createChevronUpIcon());
-  upBtn.addEventListener('click', () => {
-    onMove(subjectId, 'up');
+  handleBtn.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    if ((event.key === 'ArrowUp' || event.key === 'ArrowLeft') && index > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      onMove(subjectId, 'up');
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowRight') && index < total - 1) {
+      event.preventDefault();
+      event.stopPropagation();
+      onMove(subjectId, 'down');
+    }
   });
 
-  const downBtn = document.createElement('button');
-  downBtn.type = 'button';
-  downBtn.className = 'reorder-btn';
-  downBtn.setAttribute('data-reorder-subject-id', subjectId);
-  downBtn.setAttribute('data-reorder-direction', 'down');
-  downBtn.setAttribute('aria-label', `Mover ${subjectName} para baixo`);
-  downBtn.title = 'Mover para baixo (Alt+↓)';
-  downBtn.disabled = index >= total - 1;
-  downBtn.appendChild(createChevronDownIcon());
-  downBtn.addEventListener('click', () => {
-    onMove(subjectId, 'down');
-  });
-
-  group.appendChild(upBtn);
-  group.appendChild(downBtn);
-
-  return group;
+  return handleBtn;
 }
 
 export function handleReorderKeyboardShortcut(
@@ -90,17 +82,10 @@ export function handleReorderKeyboardShortcut(
   }
 }
 
-function findReorderButton(
-  container: HTMLElement,
-  subjectId: string,
-  direction: ReorderDirection,
-): HTMLButtonElement | null {
-  const buttons = container.querySelectorAll<HTMLButtonElement>('button[data-reorder-subject-id]');
+function findDragHandleButton(container: HTMLElement, subjectId: string): HTMLButtonElement | null {
+  const buttons = container.querySelectorAll<HTMLButtonElement>('button[data-reorder-handle-id]');
   for (const btn of buttons) {
-    if (
-      btn.getAttribute('data-reorder-subject-id') === subjectId &&
-      btn.getAttribute('data-reorder-direction') === direction
-    ) {
+    if (btn.getAttribute('data-reorder-handle-id') === subjectId) {
       return btn;
     }
   }
@@ -115,15 +100,7 @@ export function restoreReorderFocus(
     return;
   }
 
-  let btn = findReorderButton(container, target.subjectId, target.direction);
-  if (!btn || btn.disabled) {
-    const opposite: ReorderDirection = target.direction === 'up' ? 'down' : 'up';
-    const fallback = findReorderButton(container, target.subjectId, opposite);
-    if (fallback && !fallback.disabled) {
-      btn = fallback;
-    }
-  }
-
+  const btn = findDragHandleButton(container, target.subjectId);
   if (!btn) {
     return;
   }
@@ -277,7 +254,7 @@ export function bindVerticalListDragReorder(
         return;
       }
       const handle = target.closest<HTMLElement>('.subject-drag-handle');
-      if (!handle || handle.classList.contains('is-disabled')) {
+      if (!(handle instanceof HTMLButtonElement) || handle.disabled) {
         return;
       }
       const row = handle.closest<HTMLElement>('[data-subject-id]');
@@ -355,6 +332,234 @@ export function bindVerticalListDragReorder(
   );
 
   listEl.addEventListener(
+    'lostpointercapture',
+    (event) => {
+      if (activePointerId === null || event.pointerId !== activePointerId) {
+        return;
+      }
+      cleanup();
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (activePointerId === null || event.key !== 'Escape') {
+        return;
+      }
+      event.preventDefault();
+      cleanup();
+      options.onCancel();
+    },
+    { signal },
+  );
+
+  signal.addEventListener('abort', cleanup, { once: true });
+}
+
+function clearGridDropTargets(gridEl: HTMLElement): void {
+  for (const card of getListItems(gridEl)) {
+    card.removeAttribute('data-drop-target');
+  }
+}
+
+function computeGridTargetIndex(
+  cards: readonly HTMLElement[],
+  clientX: number,
+  clientY: number,
+): number {
+  for (let i = 0; i < cards.length; i += 1) {
+    const card = cards[i];
+    if (!card) {
+      continue;
+    }
+    const rect = card.getBoundingClientRect();
+    if (
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    ) {
+      return i;
+    }
+  }
+
+  let bestIndex = -1;
+  let bestDistSq = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < cards.length; i += 1) {
+    const card = cards[i];
+    if (!card) {
+      continue;
+    }
+    const rect = card.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
+}
+
+export function bindGridDragReorder(
+  gridEl: HTMLElement,
+  signal: AbortSignal,
+  options: DragReorderOptions,
+): void {
+  let activePointerId: number | null = null;
+  let activeHandle: HTMLButtonElement | null = null;
+  let draggedCard: HTMLElement | null = null;
+  let fromIndex = -1;
+  let targetIndex = -1;
+  let startX = 0;
+  let startY = 0;
+
+  function cleanup(): void {
+    if (draggedCard) {
+      draggedCard.classList.remove('is-dragging');
+      draggedCard.style.removeProperty('translate');
+    }
+    if (
+      activeHandle &&
+      activePointerId !== null &&
+      typeof activeHandle.hasPointerCapture === 'function' &&
+      activeHandle.hasPointerCapture(activePointerId) &&
+      typeof activeHandle.releasePointerCapture === 'function'
+    ) {
+      try {
+        activeHandle.releasePointerCapture(activePointerId);
+      } catch {
+        // Ignore if capture was already released by the browser
+      }
+    }
+    clearGridDropTargets(gridEl);
+    document.body.classList.remove(DRAGGING_BODY_CLASS);
+    activePointerId = null;
+    activeHandle = null;
+    draggedCard = null;
+    fromIndex = -1;
+    targetIndex = -1;
+  }
+
+  function finishDrag(shouldCommit: boolean): void {
+    if (activePointerId === null || fromIndex === -1) {
+      return;
+    }
+    const startIndex = fromIndex;
+    const finalTarget = targetIndex;
+    const cardsCount = getListItems(gridEl).length;
+    cleanup();
+
+    if (
+      shouldCommit &&
+      finalTarget !== -1 &&
+      finalTarget !== startIndex &&
+      finalTarget >= 0 &&
+      finalTarget < cardsCount
+    ) {
+      options.onReorder(startIndex, finalTarget);
+    }
+  }
+
+  gridEl.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (activePointerId !== null || event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const handle = target.closest<HTMLElement>('.subject-drag-handle');
+      if (!(handle instanceof HTMLButtonElement) || handle.disabled) {
+        return;
+      }
+      const card = handle.closest<HTMLElement>('[data-subject-id]');
+      if (!card || card.parentElement !== gridEl) {
+        return;
+      }
+
+      const cards = getListItems(gridEl);
+      if (cards.length <= 1) {
+        return;
+      }
+      const index = cards.indexOf(card);
+      if (index === -1) {
+        return;
+      }
+
+      event.preventDefault();
+      activePointerId = event.pointerId;
+      activeHandle = handle;
+      draggedCard = card;
+      fromIndex = index;
+      targetIndex = index;
+      startX = event.clientX;
+      startY = event.clientY;
+
+      card.classList.add('is-dragging');
+      document.body.classList.add(DRAGGING_BODY_CLASS);
+
+      if (typeof handle.setPointerCapture === 'function') {
+        try {
+          handle.setPointerCapture(event.pointerId);
+        } catch {
+          // Pointer capture may be unavailable in synthetic environments
+        }
+      }
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (activePointerId === null || event.pointerId !== activePointerId || !draggedCard) {
+        return;
+      }
+      const deltaX = event.clientX - startX;
+      const deltaY = event.clientY - startY;
+      draggedCard.style.translate = `${Math.round(deltaX)}px ${Math.round(deltaY)}px`;
+
+      const cards = getListItems(gridEl);
+      targetIndex = computeGridTargetIndex(cards, event.clientX, event.clientY);
+      clearGridDropTargets(gridEl);
+      if (targetIndex !== -1 && targetIndex !== fromIndex) {
+        cards[targetIndex]?.setAttribute('data-drop-target', 'true');
+      }
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    'pointerup',
+    (event) => {
+      if (activePointerId === null || event.pointerId !== activePointerId) {
+        return;
+      }
+      finishDrag(true);
+    },
+    { signal },
+  );
+
+  document.addEventListener(
+    'pointercancel',
+    (event) => {
+      if (activePointerId === null || event.pointerId !== activePointerId) {
+        return;
+      }
+      cleanup();
+    },
+    { signal },
+  );
+
+  gridEl.addEventListener(
     'lostpointercapture',
     (event) => {
       if (activePointerId === null || event.pointerId !== activePointerId) {

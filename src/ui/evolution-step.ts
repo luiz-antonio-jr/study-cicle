@@ -16,11 +16,14 @@ import {
   getSessionsForWeek,
   getStudyStreakDays,
   getSubjectHistoryTotals,
+  getWeekdayIndex,
   getWeekEndKey,
   getWeeklyStudySummary,
   getWeekStartKey,
+  isRestDay,
+  isWeekdayIndex,
 } from '../domain/history';
-import type { AppState, ChartViewMode, Subject } from '../domain/types';
+import type { AppState, ChartViewMode, Subject, WeekdayIndex } from '../domain/types';
 import { createSubjectChartElement } from './charts';
 import type { AppElements } from './dom';
 import { createChevronLeftIcon, createChevronRightIcon } from './icons';
@@ -44,6 +47,8 @@ export interface EvolutionCallbacks {
   onPrevMonth(): void;
   onNextMonth(): void;
   onGoToday(): void;
+  onToggleRestWeekday(weekday: WeekdayIndex): void;
+  onToggleSelectedRestDay(): void;
   onSelectDay(dateKey: string): void;
   onSelectWeek(weekStartKey: string): void;
   onPrevDetail(): void;
@@ -117,13 +122,14 @@ export function renderEvolutionStep(
   const todaySummary = dailyMap.get(todayDateKey);
   const todaySeconds = todaySummary?.totalSeconds ?? 0;
   const todaySessionsCount = todaySummary?.sessionsCount ?? 0;
-  const streakDays = getStudyStreakDays(state.studySessions, todayDateKey);
+  const streakDays = getStudyStreakDays(state.studySessions, todayDateKey, state.restDays);
   const grid = buildMonthlyCalendarGrid(
     viewState.year,
     viewState.month,
     state.studySessions,
     state.weeklyHours,
     todayDateKey,
+    state.restDays,
   );
 
   // KPIs
@@ -145,6 +151,14 @@ export function renderEvolutionStep(
 
   // Calendar toolbar
   el.evoCalendarMonthLabel.textContent = formatMonthYear(viewState.year, viewState.month);
+
+  // Sync recurring rest weekday toggle buttons
+  for (const btn of el.evoRestWeekdayButtons) {
+    const rawWeekday = Number(btn.getAttribute('data-rest-weekday'));
+    const isActive = isWeekdayIndex(rawWeekday) && state.restDays.weekdays.includes(rawWeekday);
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  }
 
   // Calendar grid (8 columns: Seg..Dom + Semana)
   el.evoCalendarGrid.textContent = '';
@@ -179,20 +193,54 @@ export function renderEvolutionStep(
       btn.setAttribute('data-date-key', day.dateKey);
       btn.setAttribute('data-intensity', String(day.intensityLevel));
       btn.setAttribute('data-day-status', day.status);
+      if (day.isRestDay) {
+        btn.setAttribute('data-rest-day', 'true');
+      }
       btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
 
-      const durationLabel =
-        day.totalSeconds > 0 ? formatDurationSeconds(day.totalSeconds) : 'sem estudo';
-      btn.setAttribute('aria-label', `${formatDateKeyFull(day.dateKey)}: ${durationLabel}`);
+      const fullDateLabel = formatDateKeyFull(day.dateKey);
+      if (day.totalSeconds > 0 && day.isRestDay) {
+        btn.setAttribute(
+          'aria-label',
+          `${fullDateLabel}: ${formatDurationSeconds(day.totalSeconds)} (dia de folga)`,
+        );
+      } else if (day.totalSeconds > 0) {
+        btn.setAttribute(
+          'aria-label',
+          `${fullDateLabel}: ${formatDurationSeconds(day.totalSeconds)}`,
+        );
+      } else if (day.status === 'rest') {
+        btn.setAttribute('aria-label', `${fullDateLabel}: dia de folga`);
+      } else {
+        btn.setAttribute('aria-label', `${fullDateLabel}: sem estudo`);
+      }
+
+      const dayHead = document.createElement('span');
+      dayHead.className = 'calendar-day-head';
 
       const dayNum = document.createElement('span');
       dayNum.className = 'calendar-day-num';
       dayNum.textContent = String(day.dayOfMonth);
-      btn.appendChild(dayNum);
+      dayHead.appendChild(dayNum);
+
+      if (day.isRestDay && day.status === 'studied') {
+        const restDot = document.createElement('span');
+        restDot.className = 'calendar-day-rest-dot';
+        restDot.setAttribute('aria-hidden', 'true');
+        restDot.title = 'Dia de folga';
+        dayHead.appendChild(restDot);
+      }
+      btn.appendChild(dayHead);
 
       const durationEl = document.createElement('span');
       durationEl.className = 'calendar-day-duration';
-      durationEl.textContent = formatCompactDuration(day.totalSeconds);
+      if (day.totalSeconds > 0) {
+        durationEl.textContent = formatCompactDuration(day.totalSeconds);
+      } else if (day.status === 'rest') {
+        durationEl.textContent = 'Folga';
+      } else {
+        durationEl.textContent = '';
+      }
       btn.appendChild(durationEl);
 
       btn.addEventListener('click', () => {
@@ -280,6 +328,7 @@ export function renderEvolutionStep(
   el.evoSelectedDayContent.textContent = '';
 
   if (viewState.detailMode === 'week') {
+    el.evoDayRestBar.classList.add('hidden');
     const weekEndKey = getWeekEndKey(selectedWeekStart);
     const weekRangeLabel = formatWeekRange(selectedWeekStart, weekEndKey);
     const weekItems = getSubjectHistoryTotals(state.studySessions, {
@@ -367,15 +416,55 @@ export function renderEvolutionStep(
       }
     }
   } else {
+    el.evoDayRestBar.classList.remove('hidden');
     const selectedDaySummary = dailyMap.get(viewState.selectedDateKey);
     const selectedDayLabel = formatDateKeyFull(viewState.selectedDateKey);
+    const selectedTotalSeconds = selectedDaySummary?.totalSeconds ?? 0;
+    const selectedIsRest = isRestDay(viewState.selectedDateKey, state.restDays);
+    const selectedWeekday = getWeekdayIndex(viewState.selectedDateKey);
+    const isRecurringWeekday =
+      selectedWeekday !== null && state.restDays.weekdays.includes(selectedWeekday);
+
     el.evoSelectedDayTitle.textContent = selectedDayLabel;
-    el.evoSelectedDayTotal.textContent = formatDurationSeconds(
-      selectedDaySummary?.totalSeconds ?? 0,
+    el.evoSelectedDayTotal.textContent = formatDurationSeconds(selectedTotalSeconds);
+
+    el.evoSelectedDayRestBadge.classList.toggle('hidden', !selectedIsRest);
+    if (selectedIsRest && selectedTotalSeconds > 0) {
+      el.evoSelectedDayRestHint.textContent = 'Estudo extra contabilizado normalmente';
+    } else if (selectedIsRest && isRecurringWeekday) {
+      el.evoSelectedDayRestHint.textContent = 'Folga semanal recorrente';
+    } else if (selectedIsRest) {
+      el.evoSelectedDayRestHint.textContent = 'Folga marcada para esta data';
+    } else if (isRecurringWeekday) {
+      el.evoSelectedDayRestHint.textContent = 'Folga semanal removida nesta data';
+    } else {
+      el.evoSelectedDayRestHint.textContent = '';
+    }
+
+    el.btnEvoToggleRestDay.setAttribute('aria-pressed', selectedIsRest ? 'true' : 'false');
+    el.btnEvoToggleRestDay.classList.toggle('is-rest', selectedIsRest);
+    el.btnEvoToggleRestDay.textContent = selectedIsRest
+      ? 'Remover folga deste dia'
+      : 'Marcar como folga';
+    el.btnEvoToggleRestDay.setAttribute(
+      'aria-label',
+      selectedIsRest
+        ? `Remover folga de ${selectedDayLabel}`
+        : `Marcar ${selectedDayLabel} como dia de folga`,
     );
 
-    if (!selectedDaySummary || selectedDaySummary.totalSeconds <= 0) {
-      el.evoSelectedDayContent.appendChild(createEmptyNote('Nenhuma sessão registrada neste dia.'));
+    if (!selectedDaySummary || selectedTotalSeconds <= 0) {
+      if (selectedIsRest) {
+        const restNote = document.createElement('p');
+        restNote.className = 'evo-rest-note';
+        restNote.textContent =
+          'Dia de folga planejado. Sua sequência de estudos continua preservada.';
+        el.evoSelectedDayContent.appendChild(restNote);
+      } else {
+        el.evoSelectedDayContent.appendChild(
+          createEmptyNote('Nenhuma sessão registrada neste dia.'),
+        );
+      }
     } else {
       const resolvedDayItems = selectedDaySummary.bySubject.map((item) => {
         const meta = resolveSessionMeta(
@@ -570,6 +659,20 @@ export function bindEvolutionStepEvents(
   el.btnEvoToday.addEventListener('click', callbacks.onGoToday, { signal });
   el.btnEvoDetailPrev.addEventListener('click', callbacks.onPrevDetail, { signal });
   el.btnEvoDetailNext.addEventListener('click', callbacks.onNextDetail, { signal });
+  el.btnEvoToggleRestDay.addEventListener('click', callbacks.onToggleSelectedRestDay, { signal });
+
+  for (const btn of el.evoRestWeekdayButtons) {
+    btn.addEventListener(
+      'click',
+      () => {
+        const weekday = Number(btn.getAttribute('data-rest-weekday'));
+        if (isWeekdayIndex(weekday)) {
+          callbacks.onToggleRestWeekday(weekday);
+        }
+      },
+      { signal },
+    );
+  }
 
   for (const btn of el.evoScopeButtons) {
     btn.addEventListener(

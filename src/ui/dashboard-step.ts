@@ -9,7 +9,11 @@ import { type ChecklistCallbacks, createSubjectChecklistElement } from './checkl
 import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
-import { createReorderButtons, handleReorderKeyboardShortcut } from './subject-reorder';
+import {
+  bindGridDragReorder,
+  createDragHandleButton,
+  handleReorderKeyboardShortcut,
+} from './subject-reorder';
 
 export interface DashboardStepCallbacks {
   onEditHours(): void;
@@ -19,6 +23,8 @@ export interface DashboardStepCallbacks {
   onCancelResetWeek(): void;
   onConfirmResetWeek(): void;
   onStudySubject(subjectId: string): void;
+  onReorderSubject(fromIndex: number, toIndex: number): void;
+  onCancelReorder(): void;
 }
 
 export interface DashboardRenderOptions {
@@ -175,6 +181,14 @@ export function renderDashboardStep(
     const titleRow = document.createElement('div');
     titleRow.className = 'subject-card-title-row';
 
+    const dragHandle = createDragHandleButton({
+      subjectId: item.id,
+      subjectName: item.name,
+      index: i,
+      total: totalItems,
+      onMove: options.onMoveSubject,
+    });
+
     const isColorOpen = options.openColorPickerSubjectId === item.id;
     const colorTrigger = createSubjectColorTrigger({
       subjectId: item.id,
@@ -188,6 +202,7 @@ export function renderDashboardStep(
     h3.className = 'subject-card-name';
     h3.textContent = item.name;
 
+    titleRow.appendChild(dragHandle);
     titleRow.appendChild(colorTrigger);
     titleRow.appendChild(h3);
 
@@ -282,16 +297,7 @@ export function renderDashboardStep(
         ? '1 pomodoro concluído'
         : `${item.completedPomodoros} pomodoros concluídos`;
 
-    const reorderButtons = createReorderButtons({
-      subjectId: item.id,
-      subjectName: item.name,
-      index: i,
-      total: totalItems,
-      onMove: options.onMoveSubject,
-    });
-
     footerMeta.appendChild(pomoInfo);
-    footerMeta.appendChild(reorderButtons);
 
     const studyBtn = document.createElement('button');
     studyBtn.type = 'button';
@@ -356,6 +362,11 @@ export function bindDashboardStepEvents(
   signal: AbortSignal,
   callbacks: DashboardStepCallbacks,
 ): void {
+  bindGridDragReorder(el.dashboardSubjectsList, signal, {
+    onReorder: callbacks.onReorderSubject,
+    onCancel: callbacks.onCancelReorder,
+  });
+
   el.btnDashboardEditHours.addEventListener('click', callbacks.onEditHours, { signal });
   el.btnDashboardCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
   el.btnEditCycle.addEventListener('click', callbacks.onEditCycle, { signal });

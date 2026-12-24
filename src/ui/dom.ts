@@ -79,9 +79,14 @@ export interface AppElements {
   evoCalendarMonthLabel: HTMLElement;
   btnEvoNextMonth: HTMLButtonElement;
   btnEvoToday: HTMLButtonElement;
+  evoRestWeekdayButtons: NodeListOf<HTMLButtonElement>;
   evoCalendarGrid: HTMLElement;
   evoSelectedDayTitle: HTMLElement;
   evoSelectedDayTotal: HTMLElement;
+  evoDayRestBar: HTMLElement;
+  evoSelectedDayRestBadge: HTMLElement;
+  evoSelectedDayRestHint: HTMLElement;
+  btnEvoToggleRestDay: HTMLButtonElement;
   evoSelectedDayContent: HTMLElement;
   btnEvoDetailPrev: HTMLButtonElement;
   btnEvoDetailNext: HTMLButtonElement;
@@ -257,9 +262,14 @@ export function queryAppElements(root: Document = document): AppElements {
     evoCalendarMonthLabel: getById<HTMLElement>(root, 'evo-calendar-month-label'),
     btnEvoNextMonth: getById<HTMLButtonElement>(root, 'btn-evo-next-month'),
     btnEvoToday: getById<HTMLButtonElement>(root, 'btn-evo-today'),
+    evoRestWeekdayButtons: root.querySelectorAll<HTMLButtonElement>('[data-rest-weekday]'),
     evoCalendarGrid: getById<HTMLElement>(root, 'evo-calendar-grid'),
     evoSelectedDayTitle: getById<HTMLElement>(root, 'evo-selected-day-title'),
     evoSelectedDayTotal: getById<HTMLElement>(root, 'evo-selected-day-total'),
+    evoDayRestBar: getById<HTMLElement>(root, 'evo-day-rest-bar'),
+    evoSelectedDayRestBadge: getById<HTMLElement>(root, 'evo-selected-day-rest-badge'),
+    evoSelectedDayRestHint: getById<HTMLElement>(root, 'evo-selected-day-rest-hint'),
+    btnEvoToggleRestDay: getById<HTMLButtonElement>(root, 'btn-evo-toggle-rest-day'),
     evoSelectedDayContent: getById<HTMLElement>(root, 'evo-selected-day-content'),
     btnEvoDetailPrev: getById<HTMLButtonElement>(root, 'btn-evo-detail-prev'),
     btnEvoDetailNext: getById<HTMLButtonElement>(root, 'btn-evo-detail-next'),
