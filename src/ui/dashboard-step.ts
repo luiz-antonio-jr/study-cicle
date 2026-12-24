@@ -1,6 +1,7 @@
 import { calculateCycle } from '../domain/cycle';
 import { formatDurationSeconds, formatMinutes } from '../domain/formatters';
 import type { AppState } from '../domain/types';
+import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
 
@@ -13,10 +14,20 @@ export interface DashboardStepCallbacks {
   onStudySubject(subjectId: string): void;
 }
 
+export interface DashboardRenderOptions {
+  onStudySubject(subjectId: string): void;
+  openChecklists: ReadonlySet<string>;
+  editingItem: { subjectId: string; itemId: string } | null;
+  onToggleChecklistOpen(subjectId: string, open: boolean): void;
+  onStartChecklistEdit(subjectId: string, itemId: string): void;
+  onCancelChecklistEdit(subjectId: string, itemId: string): void;
+  checklistCallbacks: ChecklistCallbacks;
+}
+
 export function renderDashboardStep(
   el: AppElements,
   state: AppState,
-  onStudySubject: (subjectId: string) => void,
+  options: DashboardRenderOptions,
 ): void {
   const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
   const totalGoalSeconds = calc.totalMinutes * 60;
@@ -212,16 +223,31 @@ export function renderDashboardStep(
       btnLabel.textContent = 'Estudar';
       studyBtn.appendChild(btnLabel);
       studyBtn.addEventListener('click', () => {
-        onStudySubject(item.id);
+        options.onStudySubject(item.id);
       });
     }
 
     footer.appendChild(pomoInfo);
     footer.appendChild(studyBtn);
 
+    const checklistEl = createSubjectChecklistElement({
+      subjectId: item.id,
+      subjectName: item.name,
+      items: item.checklist,
+      idPrefix: 'card',
+      isOpen: options.openChecklists.has(item.id),
+      editingItemId: options.editingItem?.subjectId === item.id ? options.editingItem.itemId : null,
+      variant: 'card',
+      onToggleOpen: options.onToggleChecklistOpen,
+      onStartEdit: options.onStartChecklistEdit,
+      onCancelEdit: options.onCancelChecklistEdit,
+      callbacks: options.checklistCallbacks,
+    });
+
     card.appendChild(accent);
     card.appendChild(top);
     card.appendChild(progressWrap);
+    card.appendChild(checklistEl);
     card.appendChild(footer);
     el.dashboardSubjectsList.appendChild(card);
   }

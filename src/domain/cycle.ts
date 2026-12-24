@@ -1,3 +1,4 @@
+import { getChecklistSummary } from './checklist';
 import type {
   CalculatedSubject,
   CycleCalculation,
@@ -193,6 +194,8 @@ export function calculateCycle(
     const isCompleted = isSubjectGoalCompleted(allocatedSeconds, remainingSeconds);
     const estimatedPomodoros =
       allocatedMinutes > 0 ? Math.max(1, Math.round(allocatedMinutes / focusMin)) : 0;
+    const checklist = Array.isArray(subject.checklist) ? subject.checklist : [];
+    const checklistSummary = getChecklistSummary(checklist);
 
     return {
       id: subject.id,
@@ -213,6 +216,8 @@ export function calculateCycle(
       extraSeconds,
       isCompleted,
       estimatedPomodoros,
+      checklist,
+      checklistSummary,
     };
   });
 

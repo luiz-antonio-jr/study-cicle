@@ -74,7 +74,71 @@ describe('storage', () => {
       studiedSeconds: 0,
       completedPomodoros: 2,
       color: '#0d9488',
+      checklist: [],
     });
+  });
+
+  it('defaults checklist to empty array for legacy v1 persisted subjects without checklist key', () => {
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 10,
+        subjects: [
+          {
+            id: 'legacy-1',
+            name: 'História',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 600,
+            completedPomodoros: 1,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, soundEnabled: true },
+      }),
+    });
+
+    const loaded = loadState(storage);
+    expect(loaded.subjects[0]?.checklist).toEqual([]);
+  });
+
+  it('sanitizes malformed checklist entries and deduplicates ids on subject load', () => {
+    const longTask = 'T'.repeat(200);
+    const sanitized = sanitizeSubject(
+      {
+        id: 'subj-chk',
+        name: 'Física',
+        difficulty: 'hard',
+        weight: 3,
+        studiedSeconds: 0,
+        completedPomodoros: 0,
+        color: '#4f46e5',
+        checklist: [
+          { id: 'c1', text: '  Ler capítulo 1  ', done: true },
+          null,
+          { id: 'c1', text: '   ', done: false },
+          { id: 'c1', text: longTask, done: 'not-bool' },
+        ],
+      },
+      0,
+    );
+
+    expect(sanitized?.checklist).toEqual([
+      { id: 'c1', text: 'Ler capítulo 1', done: true },
+      { id: 'c1-3', text: 'T'.repeat(160), done: false },
+    ]);
+
+    expect(
+      sanitizeSubject(
+        {
+          id: 'subj-bad-chk',
+          name: 'Biologia',
+          checklist: 'not-an-array',
+        },
+        0,
+      )?.checklist,
+    ).toEqual([]);
   });
 
   it('clamps pomodoro configuration values within allowed bounds', () => {
@@ -139,6 +203,10 @@ describe('storage', () => {
           studiedSeconds: 1800,
           completedPomodoros: 1,
           color: '#4f46e5',
+          checklist: [
+            { id: 'chk-1', text: 'Assistir aula 1', done: true },
+            { id: 'chk-2', text: 'Fazer lista de exercícios', done: false },
+          ],
         },
       ],
       theme: 'light' as const,

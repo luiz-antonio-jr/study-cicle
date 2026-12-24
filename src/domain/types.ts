@@ -21,6 +21,17 @@ export interface PomodoroConfig {
   soundEnabled: boolean;
 }
 
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface ChecklistSummary {
+  total: number;
+  completed: number;
+}
+
 export interface Subject {
   id: string;
   name: string;
@@ -29,6 +40,7 @@ export interface Subject {
   studiedSeconds: number;
   completedPomodoros: number;
   color: string;
+  checklist: ChecklistItem[];
 }
 
 export interface AppState {
@@ -58,6 +70,8 @@ export interface CalculatedSubject {
   extraSeconds: number;
   isCompleted: boolean;
   estimatedPomodoros: number;
+  checklist: ChecklistItem[];
+  checklistSummary: ChecklistSummary;
 }
 
 export interface CycleCalculation {

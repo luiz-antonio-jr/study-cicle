@@ -709,4 +709,330 @@ describe('app integration flows', () => {
     expect(persisted.subjects[0]?.studiedSeconds).toBe(70);
     expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
   });
+
+  it('supports dashboard checklist CRUD, expand/collapse, persistence, and survives reset-week', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 6,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Cálculo I',
+            difficulty: 'hard',
+            weight: 3,
+            studiedSeconds: 1800,
+            completedPomodoros: 1,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const details = getRequiredElement<HTMLDetailsElement>(
+      '.subject-card details.subject-checklist',
+    );
+    expect(details.open).toBe(false);
+    expect(details.querySelector('.subject-checklist-title')?.textContent).toBe(
+      'Tópicos e tarefas',
+    );
+    expect(details.querySelector('.subject-checklist-count')?.textContent).toBe('0 itens');
+
+    // Expand checklist and validate empty submission
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+
+    const addInput = getRequiredElement<HTMLInputElement>('.subject-card .checklist-add-input');
+    const addForm = getRequiredElement<HTMLFormElement>('.subject-card .checklist-add-form');
+    addInput.value = '   ';
+    addForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const addError = getRequiredElement<HTMLElement>('.subject-card .checklist-error');
+    expect(addError.classList.contains('hidden')).toBe(false);
+    expect(addError.textContent).toBe('Digite uma tarefa antes de adicionar.');
+    expect(addInput.getAttribute('aria-invalid')).toBe('true');
+
+    // Add two items
+    addInput.value = 'Assistir aula de limites';
+    addForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(
+      getRequiredElement<HTMLDetailsElement>('.subject-card details.subject-checklist').open,
+    ).toBe(true);
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '0/1 item',
+    );
+    expect(document.activeElement?.classList.contains('checklist-add-input')).toBe(true);
+
+    const secondAddInput = getRequiredElement<HTMLInputElement>(
+      '.subject-card .checklist-add-input',
+    );
+    secondAddInput.value = 'Resolver lista 1';
+    getRequiredElement<HTMLFormElement>('.subject-card .checklist-add-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '0/2 itens',
+    );
+
+    // Toggle both items to complete
+    const firstCheckbox = document.querySelectorAll<HTMLInputElement>(
+      '.subject-card .checklist-checkbox',
+    )[0];
+    expect(firstCheckbox).toBeDefined();
+    if (firstCheckbox) {
+      firstCheckbox.checked = true;
+      firstCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '1/2 itens',
+    );
+    expect(
+      document.querySelectorAll('.subject-card .checklist-item')[0]?.classList.contains('is-done'),
+    ).toBe(true);
+
+    const secondCheckbox = document.querySelectorAll<HTMLInputElement>(
+      '.subject-card .checklist-checkbox',
+    )[1];
+    expect(secondCheckbox).toBeDefined();
+    if (secondCheckbox) {
+      secondCheckbox.checked = true;
+      secondCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const countBadge = getRequiredElement('.subject-card .subject-checklist-count');
+    expect(countBadge.textContent).toBe('2/2 itens');
+    expect(countBadge.classList.contains('all-done')).toBe(true);
+
+    // Edit first item: validate empty, cancel with Escape, then save valid text
+    document
+      .querySelectorAll<HTMLButtonElement>('.subject-card [data-checklist-action="edit"]')[0]
+      ?.click();
+    const editInput = getRequiredElement<HTMLInputElement>('.subject-card .checklist-edit-input');
+    const editForm = getRequiredElement<HTMLFormElement>('.subject-card .checklist-edit-form');
+    editInput.value = '   ';
+    editForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card .checklist-edit-form .checklist-error')
+        .textContent,
+    ).toBe('O texto da tarefa não pode ficar vazio.');
+
+    editInput.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelectorAll('.subject-card .checklist-item-label')[0]?.textContent).toBe(
+      'Assistir aula de limites',
+    );
+
+    document
+      .querySelectorAll<HTMLButtonElement>('.subject-card [data-checklist-action="edit"]')[0]
+      ?.click();
+    const editInputAgain = getRequiredElement<HTMLInputElement>(
+      '.subject-card .checklist-edit-input',
+    );
+    editInputAgain.value = 'Revisar aula de limites';
+    getRequiredElement<HTMLFormElement>('.subject-card .checklist-edit-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    expect(document.querySelectorAll('.subject-card .checklist-item-label')[0]?.textContent).toBe(
+      'Revisar aula de limites',
+    );
+
+    // Remove second item
+    document
+      .querySelectorAll<HTMLButtonElement>('.subject-card [data-checklist-action="remove"]')[1]
+      ?.click();
+    expect(document.querySelectorAll('.subject-card .checklist-item')).toHaveLength(1);
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '1/1 item',
+    );
+
+    // Reload app and confirm persistence
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const reloadedDetails = getRequiredElement<HTMLDetailsElement>(
+      '.subject-card details.subject-checklist',
+    );
+    expect(reloadedDetails.querySelector('.subject-checklist-count')?.textContent).toBe('1/1 item');
+    expect(reloadedDetails.querySelector('.checklist-item-label')?.textContent).toBe(
+      'Revisar aula de limites',
+    );
+    expect(reloadedDetails.querySelector<HTMLInputElement>('.checklist-checkbox')?.checked).toBe(
+      true,
+    );
+
+    // Reset week preserves checklist items while clearing studied time
+    getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '1/1 item',
+    );
+  });
+
+  it('syncs Pomodoro checklist with dashboard, preserves draft input during ticks, and handles Escape safely', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Direito Civil',
+            difficulty: 'medium',
+            weight: 2,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [{ id: 'c1', text: 'Ler artigo 1º ao 10º', done: false }],
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    const modal = getRequiredElement('#pomodoro-modal');
+    const pomoDetails = getRequiredElement<HTMLDetailsElement>(
+      '#pomo-checklist-container details.subject-checklist',
+    );
+    expect(pomoDetails.open).toBe(false);
+    expect(pomoDetails.querySelector('.subject-checklist-count')?.textContent).toBe('0/1 item');
+
+    pomoDetails.open = true;
+    pomoDetails.dispatchEvent(new Event('toggle'));
+
+    // Start Pomodoro timer and verify draft text is NOT wiped by timer ticks
+    const draftInput = getRequiredElement<HTMLInputElement>(
+      '#pomo-checklist-container .checklist-add-input',
+    );
+    draftInput.value = 'Fazer resumo';
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(5_000);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('00:55');
+    expect(
+      getRequiredElement<HTMLInputElement>('#pomo-checklist-container .checklist-add-input').value,
+    ).toBe('Fazer resumo');
+
+    // Submit the draft item inside Pomodoro and check dashboard sync
+    getRequiredElement<HTMLFormElement>(
+      '#pomo-checklist-container .checklist-add-form',
+    ).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(
+      getRequiredElement('#pomo-checklist-container .subject-checklist-count').textContent,
+    ).toBe('0/2 itens');
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '0/2 itens',
+    );
+
+    // Toggle item inside Pomodoro and verify dashboard sync
+    const firstPomoCheckbox = document.querySelectorAll<HTMLInputElement>(
+      '#pomo-checklist-container .checklist-checkbox',
+    )[0];
+    expect(firstPomoCheckbox).toBeDefined();
+    if (firstPomoCheckbox) {
+      firstPomoCheckbox.checked = true;
+      firstPomoCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '1/2 itens',
+    );
+
+    // Start inline edit and press Escape: must cancel edit WITHOUT closing modal
+    document
+      .querySelectorAll<HTMLButtonElement>(
+        '#pomo-checklist-container [data-checklist-action="edit"]',
+      )[0]
+      ?.click();
+    const pomoEditInput = getRequiredElement<HTMLInputElement>(
+      '#pomo-checklist-container .checklist-edit-input',
+    );
+    pomoEditInput.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(modal.classList.contains('hidden')).toBe(false);
+    expect(document.querySelector('#pomo-checklist-container .checklist-edit-form')).toBeNull();
+
+    // Pause, save focus, or press Escape again -> now closes/triggers unsaved bar
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(getRequiredElement('#pomo-unsaved-bar').classList.contains('hidden')).toBe(false);
+
+    // Discard unsaved and close; verify dashboard keeps checklist updates
+    getRequiredElement<HTMLButtonElement>('#btn-unsaved-discard').click();
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('.subject-card .subject-checklist-count').textContent).toBe(
+      '1/2 itens',
+    );
+  });
+
+  it('renders checklist item text safely without HTML injection and works across theme toggles', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 4,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Segurança',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#059669',
+            checklist: [],
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const payload = '<img src=x onerror=alert(1)>';
+    const addInput = getRequiredElement<HTMLInputElement>('.subject-card .checklist-add-input');
+    addInput.value = payload;
+    getRequiredElement<HTMLFormElement>('.subject-card .checklist-add-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+
+    const label = getRequiredElement('.subject-card .checklist-item-label');
+    expect(label.textContent).toBe(payload);
+    expect(label.querySelector('img')).toBeNull();
+
+    getRequiredElement<HTMLButtonElement>('#btn-theme-toggle').click();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(getRequiredElement('.subject-card .checklist-item-label').textContent).toBe(payload);
+  });
 });

@@ -22,6 +22,7 @@ function makeSubject(overrides: Partial<Subject> & Pick<Subject, 'id' | 'name'>)
     studiedSeconds: 0,
     completedPomodoros: 0,
     color: '#4f46e5',
+    checklist: [],
     ...overrides,
   };
 }
@@ -174,6 +175,20 @@ describe('calculateCycle', () => {
     expect(allDone.items.every((item) => item.isCompleted)).toBe(true);
     expect(allDone.items.find((item) => item.id === 'a')?.extraSeconds).toBe(0);
     expect(allDone.items.find((item) => item.id === 'b')?.extraSeconds).toBe(400);
+  });
+
+  it('propagates subject checklist and computes checklistSummary', () => {
+    const checklist = [
+      { id: 'c1', text: 'Aula 1', done: true },
+      { id: 'c2', text: 'Exercícios', done: false },
+      { id: 'c3', text: 'Revisão', done: true },
+    ];
+    const result = calculateCycle(2, [
+      makeSubject({ id: 'a', name: 'A', difficulty: 'medium', weight: 1, checklist }),
+    ]);
+    const item = result.items[0];
+    expect(item?.checklist).toEqual(checklist);
+    expect(item?.checklistSummary).toEqual({ total: 3, completed: 2 });
   });
 });
 
