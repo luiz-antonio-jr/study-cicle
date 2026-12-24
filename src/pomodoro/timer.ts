@@ -53,6 +53,7 @@ export function createPomodoro(options: PomodoroOptions = {}): PomodoroControlle
     shortBreakMin: 5,
     longBreakMin: 15,
     soundEnabled: true,
+    notificationsEnabled: true,
   };
 
   function getModeDurationMs(targetMode: PomodoroMode): number {
@@ -196,6 +197,9 @@ export function createPomodoro(options: PomodoroOptions = {}): PomodoroControlle
     }
     if (typeof nextConfig.soundEnabled === 'boolean') {
       config.soundEnabled = nextConfig.soundEnabled;
+    }
+    if (typeof nextConfig.notificationsEnabled === 'boolean') {
+      config.notificationsEnabled = nextConfig.notificationsEnabled;
     }
 
     if (!isRunning && !isOvertime) {

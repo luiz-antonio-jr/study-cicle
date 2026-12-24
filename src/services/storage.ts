@@ -56,11 +56,13 @@ export function getDefaultState(): AppState {
     studySessions: [],
     restDays: getDefaultRestDaysConfig(),
     theme: null,
+    minimizeToTray: true,
     pomodoroConfig: {
       focusMin: 25,
       shortBreakMin: 5,
       longBreakMin: 15,
       soundEnabled: true,
+      notificationsEnabled: true,
     },
     cycleConfig: getDefaultCycleConfig(),
   };
@@ -110,6 +112,10 @@ export function sanitizeConfig(raw: unknown): PomodoroConfig {
     longBreakMin: Math.round(clampNumber(record.longBreakMin, 1, 90, defaults.longBreakMin)),
     soundEnabled:
       typeof record.soundEnabled === 'boolean' ? record.soundEnabled : defaults.soundEnabled,
+    notificationsEnabled:
+      typeof record.notificationsEnabled === 'boolean'
+        ? record.notificationsEnabled
+        : defaults.notificationsEnabled,
   };
 }
 
@@ -153,6 +159,8 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
     }
 
     const theme: ThemePreference = isThemeMode(record.theme) ? record.theme : null;
+    const minimizeToTray =
+      typeof record.minimizeToTray === 'boolean' ? record.minimizeToTray : defaults.minimizeToTray;
 
     return {
       step,
@@ -161,6 +169,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
       studySessions,
       restDays: sanitizeRestDaysConfig(record.restDays),
       theme,
+      minimizeToTray,
       pomodoroConfig: sanitizeConfig(record.pomodoroConfig),
       cycleConfig: sanitizeCycleConfig(record.cycleConfig),
     };

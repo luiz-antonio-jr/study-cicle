@@ -10,6 +10,8 @@ export interface AppElements {
   btnNavEvolution: HTMLButtonElement;
   btnHeaderEdit: HTMLButtonElement;
   btnHeaderReset: HTMLButtonElement;
+  btnTrayToggle: HTMLButtonElement;
+  trayToggleLabel: HTMLElement;
   btnThemeToggle: HTMLButtonElement;
   iconThemeMoon: SVGElement;
   iconThemeSun: SVGElement;
@@ -117,6 +119,10 @@ export interface AppElements {
   cfgFocusMin: HTMLInputElement;
   cfgShortMin: HTMLInputElement;
   cfgLongMin: HTMLInputElement;
+  cfgPomoNotifications: HTMLInputElement;
+  pomoNotificationsStatus: HTMLElement;
+  pomoTraySettingRow: HTMLElement;
+  cfgMinimizeToTray: HTMLInputElement;
   btnTestPomoSound: HTMLButtonElement;
   btnSavePomoConfig: HTMLButtonElement;
   btnPomoClose: HTMLButtonElement;
@@ -190,6 +196,8 @@ export function queryAppElements(root: Document = document): AppElements {
     btnNavEvolution: getById<HTMLButtonElement>(root, 'btn-nav-evolution'),
     btnHeaderEdit: getById<HTMLButtonElement>(root, 'btn-header-edit'),
     btnHeaderReset: getById<HTMLButtonElement>(root, 'btn-header-reset'),
+    btnTrayToggle: getById<HTMLButtonElement>(root, 'btn-tray-toggle'),
+    trayToggleLabel: getById<HTMLElement>(root, 'tray-toggle-label'),
     btnThemeToggle: getById<HTMLButtonElement>(root, 'btn-theme-toggle'),
     iconThemeMoon: getById<SVGElement>(root, 'icon-theme-moon'),
     iconThemeSun: getById<SVGElement>(root, 'icon-theme-sun'),
@@ -299,6 +307,10 @@ export function queryAppElements(root: Document = document): AppElements {
     cfgFocusMin: getById<HTMLInputElement>(root, 'cfg-focus-min'),
     cfgShortMin: getById<HTMLInputElement>(root, 'cfg-short-min'),
     cfgLongMin: getById<HTMLInputElement>(root, 'cfg-long-min'),
+    cfgPomoNotifications: getById<HTMLInputElement>(root, 'cfg-pomo-notifications'),
+    pomoNotificationsStatus: getById<HTMLElement>(root, 'pomo-notifications-status'),
+    pomoTraySettingRow: getById<HTMLElement>(root, 'pomo-tray-setting-row'),
+    cfgMinimizeToTray: getById<HTMLInputElement>(root, 'cfg-minimize-to-tray'),
     btnTestPomoSound: getById<HTMLButtonElement>(root, 'btn-test-pomo-sound'),
     btnSavePomoConfig: getById<HTMLButtonElement>(root, 'btn-save-pomo-config'),
     btnPomoClose: getById<HTMLButtonElement>(root, 'btn-pomo-close'),

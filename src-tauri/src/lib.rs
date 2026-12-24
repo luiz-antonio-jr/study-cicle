@@ -1,4 +1,8 @@
+mod notifications;
+mod tray;
+
 use std::sync::OnceLock;
+use tauri::Manager;
 
 static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
 
@@ -133,10 +137,51 @@ fn play_alarm() -> bool {
     play_native_alarm()
 }
 
+#[tauri::command]
+fn send_notification(title: String, body: String) -> bool {
+    notifications::send_native_notification(&title, &body)
+}
+
+#[tauri::command]
+fn update_tray_status(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, tray::TrayRuntimeState>,
+    status: tray::TrayPomodoroStatus,
+) -> bool {
+    tray::apply_tray_status(&app, &state, &status)
+}
+
+#[tauri::command]
+fn set_minimize_to_tray(state: tauri::State<'_, tray::TrayRuntimeState>, enabled: bool) -> bool {
+    state.set_minimize_to_tray(enabled);
+    enabled
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![play_alarm])
+        .manage(tray::TrayRuntimeState::default())
+        .setup(|app| {
+            if let Err(err) = tray::setup_tray(app) {
+                eprintln!("failed to initialize system tray: {err}");
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.app_handle().state::<tray::TrayRuntimeState>();
+                if tray::should_hide_on_close(state.minimize_to_tray(), state.is_quitting()) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            play_alarm,
+            send_notification,
+            update_tray_status,
+            set_minimize_to_tray
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Ciclo de Estudos");
 }

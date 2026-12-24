@@ -34,11 +34,13 @@ describe('storage', () => {
       studySessions: [],
       restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: null,
+      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 25,
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: true,
+        notificationsEnabled: true,
       },
       cycleConfig: getDefaultCycleConfig(),
     });
@@ -151,6 +153,7 @@ describe('storage', () => {
       shortBreakMin: 5,
       longBreakMin: 15,
       soundEnabled: true,
+      notificationsEnabled: true,
     });
 
     expect(
@@ -159,12 +162,29 @@ describe('storage', () => {
         shortBreakMin: 0,
         longBreakMin: 120,
         soundEnabled: false,
+        notificationsEnabled: false,
       }),
     ).toEqual({
       focusMin: 120,
       shortBreakMin: 1,
       longBreakMin: 90,
       soundEnabled: false,
+      notificationsEnabled: false,
+    });
+
+    expect(
+      sanitizeConfig({
+        focusMin: 25,
+        shortBreakMin: 5,
+        longBreakMin: 15,
+        soundEnabled: true,
+      }),
+    ).toEqual({
+      focusMin: 25,
+      shortBreakMin: 5,
+      longBreakMin: 15,
+      soundEnabled: true,
+      notificationsEnabled: true,
     });
   });
 
@@ -186,11 +206,13 @@ describe('storage', () => {
       studySessions: [],
       restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: 'dark',
+      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 50,
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: true,
+        notificationsEnabled: true,
       },
       cycleConfig: getDefaultCycleConfig(),
     });
@@ -285,11 +307,13 @@ describe('storage', () => {
         excludedDates: ['2026-12-27'],
       },
       theme: 'light',
+      minimizeToTray: false,
       pomodoroConfig: {
         focusMin: 30,
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: false,
+        notificationsEnabled: false,
       },
       cycleConfig: {
         difficultyMultipliers: { easy: 1.5, medium: 2.5, hard: 4 },

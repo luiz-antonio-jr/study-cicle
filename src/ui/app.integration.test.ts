@@ -265,6 +265,7 @@ describe('app integration flows', () => {
         shortBreakMin: number;
         longBreakMin: number;
         soundEnabled: boolean;
+        notificationsEnabled: boolean;
       };
     };
     expect(persisted.pomodoroConfig).toEqual({
@@ -272,6 +273,7 @@ describe('app integration flows', () => {
       shortBreakMin: 10,
       longBreakMin: 20,
       soundEnabled: false,
+      notificationsEnabled: true,
     });
 
     // Close modal cleanly with no unsaved seconds
@@ -2469,5 +2471,224 @@ describe('app integration flows', () => {
         'data-day-status',
       ),
     ).toBe('rest');
+  });
+
+  it('triggers Pomodoro notifications on completion and persists notification toggle', async () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    const notificationService = {
+      isDesktopRuntime: vi.fn(() => false),
+      getPermissionStatus: vi.fn(() => 'default' as const),
+      requestPermission: vi.fn(async () => 'granted' as const),
+      notify: vi.fn(async () => true),
+      notifyPomodoroComplete: vi.fn(async () => true),
+    };
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Física',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+          notificationsEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService, notificationService });
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+
+    // Starting with default permission requests permission under user gesture
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    expect(notificationService.requestPermission).toHaveBeenCalledTimes(1);
+
+    // Completing focus block dispatches notification
+    vi.advanceTimersByTime(60_000);
+    expect(notificationService.notifyPomodoroComplete).toHaveBeenCalledWith(
+      {
+        mode: 'focus',
+        subjectName: 'Física',
+        creditedSeconds: 60,
+        suggestedNextMode: 'shortBreak',
+        subjectGoalCompleted: false,
+      },
+      true,
+    );
+
+    // Toggling checkbox off persists notificationsEnabled: false
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-settings').click();
+    const checkbox = getRequiredElement<HTMLInputElement>('#cfg-pomo-notifications');
+    expect(checkbox.checked).toBe(true);
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      pomodoroConfig: { notificationsEnabled: boolean };
+    };
+    expect(persisted.pomodoroConfig.notificationsEnabled).toBe(false);
+
+    // Switching to shortBreak and completing sends enabled = false
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action').click();
+    vi.advanceTimersByTime(60_000);
+    expect(notificationService.notifyPomodoroComplete).toHaveBeenLastCalledWith(
+      {
+        mode: 'shortBreak',
+        subjectName: 'Física',
+        creditedSeconds: 0,
+        suggestedNextMode: 'focus',
+      },
+      false,
+    );
+  });
+
+  it('hides tray controls outside desktop and syncs tray preference, status, and toggle events in desktop mode', async () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    const browserTray = {
+      isAvailable: vi.fn(() => false),
+      syncStatus: vi.fn(async () => {}),
+      setMinimizeToTray: vi.fn(async () => {}),
+      onTogglePomodoro: vi.fn(async () => () => {}),
+    };
+
+    app = createApp({ alarmService, trayService: browserTray });
+    expect(getRequiredElement('#btn-tray-toggle').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#pomo-tray-setting-row').classList.contains('hidden')).toBe(true);
+    app.destroy();
+
+    let trayToggleHandler: (() => void) | null = null;
+    const unlistenTray = vi.fn();
+    const desktopTray = {
+      isAvailable: vi.fn(() => true),
+      syncStatus: vi.fn(async () => {}),
+      setMinimizeToTray: vi.fn(async () => {}),
+      onTogglePomodoro: vi.fn(async (handler: () => void) => {
+        trayToggleHandler = handler;
+        return unlistenTray;
+      }),
+    };
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 4,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Redação',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#e11d48',
+          },
+        ],
+        theme: 'light',
+        minimizeToTray: true,
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+          notificationsEnabled: true,
+        },
+      }),
+    );
+
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService, trayService: desktopTray });
+
+    const headerBtn = getRequiredElement<HTMLButtonElement>('#btn-tray-toggle');
+    const settingsRow = getRequiredElement('#pomo-tray-setting-row');
+    const settingsCheckbox = getRequiredElement<HTMLInputElement>('#cfg-minimize-to-tray');
+
+    expect(headerBtn.classList.contains('hidden')).toBe(false);
+    expect(settingsRow.classList.contains('hidden')).toBe(false);
+    expect(headerBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(settingsCheckbox.checked).toBe(true);
+    expect(desktopTray.setMinimizeToTray).toHaveBeenCalledWith(true);
+
+    // Toggle off from header -> syncs checkbox, persists, invokes IPC
+    headerBtn.click();
+    expect(headerBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(settingsCheckbox.checked).toBe(false);
+    expect(desktopTray.setMinimizeToTray).toHaveBeenLastCalledWith(false);
+
+    // Toggle back on from settings checkbox
+    settingsCheckbox.checked = true;
+    settingsCheckbox.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(headerBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(desktopTray.setMinimizeToTray).toHaveBeenLastCalledWith(true);
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      minimizeToTray: boolean;
+    };
+    expect(persisted.minimizeToTray).toBe(true);
+
+    // Wait for async listener registration
+    await Promise.resolve();
+    expect(trayToggleHandler).not.toBeNull();
+
+    // Trigger toggle from tray while modal is closed -> opens suggested subject and starts timer
+    if (trayToggleHandler) {
+      (trayToggleHandler as () => void)();
+    }
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-subject-name').textContent).toBe('Redação');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Focando...');
+    expect(desktopTray.syncStatus).toHaveBeenLastCalledWith({
+      isOpen: true,
+      isRunning: true,
+      isOvertime: false,
+      mode: 'focus',
+      clockText: '01:00',
+      subjectName: 'Redação',
+    });
+
+    // Advance into overtime and verify tray status reflects overtime
+    vi.advanceTimersByTime(65_000);
+    expect(desktopTray.syncStatus).toHaveBeenLastCalledWith({
+      isOpen: true,
+      isRunning: true,
+      isOvertime: true,
+      mode: 'focus',
+      clockText: '+00:05',
+      subjectName: 'Redação',
+    });
+
+    // Trigger toggle from tray while open -> pauses timer
+    if (trayToggleHandler) {
+      (trayToggleHandler as () => void)();
+    }
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Tempo extra pausado');
+
+    // Close modal -> syncs closed state
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+    expect(desktopTray.syncStatus).toHaveBeenLastCalledWith({
+      isOpen: false,
+      isRunning: false,
+      isOvertime: false,
+      mode: 'focus',
+      clockText: '',
+      subjectName: null,
+    });
+
+    app.destroy();
+    expect(unlistenTray).toHaveBeenCalledTimes(1);
+    app = null;
   });
 });

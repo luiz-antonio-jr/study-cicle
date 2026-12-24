@@ -3217,6 +3217,40 @@ body.is-reordering-subjects * {
   font-variant-numeric: tabular-nums;
 }
 
+.pomo-settings-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pomo-border);
+}
+
+.pomo-toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--pomo-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.pomo-toggle-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--pomo-focus);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pomo-settings-hint {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--pomo-muted);
+  line-height: 1.35;
+}
+
 .pomo-settings-actions {
   display: flex;
   justify-content: space-between;
