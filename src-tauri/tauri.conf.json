@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ciclo de Estudos",
+  "version": "0.1.0",
+  "identifier": "com.luizantonio.ciclodeestudos",
+  "build": {
+    "frontendDist": "../web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ciclo de Estudos",
+        "width": 1100,
+        "height": 780,
+        "minWidth": 760,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' data: blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Planeje seu ciclo semanal de estudos com Pomodoro integrado",
+    "longDescription": "Aplicativo desktop para planejar seu ciclo semanal de estudos por dificuldade e peso, com cronômetro Pomodoro integrado, tema claro/escuro e salvamento local.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "nsis": {
+        "languages": ["PortugueseBR", "English"],
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": "pt-BR"
+      }
+    },
+    "linux": {
+      "rpm": {
+        "release": "1"
+      }
+    }
+  }
+}

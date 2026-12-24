@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Ciclo de Estudos
+Comment=Planeje seu ciclo semanal de estudos com Pomodoro integrado
+Exec=ciclo-de-estudos
+Icon=ciclo-de-estudos
+Terminal=false
+Type=Application
+Categories=Education;Utility;
+StartupWMClass=ciclo-de-estudos

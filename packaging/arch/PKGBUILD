@@ -1,0 +1,20 @@
+pkgname=ciclo-de-estudos
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Aplicativo desktop de ciclo de estudos com Pomodoro integrado'
+arch=('x86_64')
+url='https://github.com/luizantonio/study-cicle'
+license=('custom')
+depends=('webkit2gtk-4.1' 'gtk3')
+options=('!strip')
+
+_repo_root="$(cd "$startdir/../.." && pwd)"
+
+package() {
+  install -Dm755 "$_repo_root/src-tauri/target/release/ciclo-de-estudos" "$pkgdir/usr/bin/ciclo-de-estudos"
+  install -Dm644 "$startdir/ciclo-de-estudos.desktop" "$pkgdir/usr/share/applications/ciclo-de-estudos.desktop"
+  install -Dm644 "$_repo_root/src-tauri/icons/32x32.png" "$pkgdir/usr/share/icons/hicolor/32x32/apps/ciclo-de-estudos.png"
+  install -Dm644 "$_repo_root/src-tauri/icons/128x128.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/ciclo-de-estudos.png"
+  install -Dm644 "$_repo_root/src-tauri/icons/128x128@2x.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/ciclo-de-estudos.png"
+  install -Dm644 "$_repo_root/src-tauri/icons/icon.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/ciclo-de-estudos.png"
+}

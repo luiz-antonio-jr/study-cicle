@@ -1,0 +1,22 @@
+Instaladores Windows (.exe) — Ciclo de Estudos
+==============================================
+
+O instalador Windows NSIS (`Ciclo de Estudos_0.1.0_x64-setup.exe`) já foi
+gerado diretamente no Linux via cross-compilação (`rustup` + `cargo-xwin` +
+`makensis`) e está pronto nesta pasta!
+
+Observações importantes:
+- O instalador já inclui o idioma Português do Brasil (`PortugueseBR`) e
+  instala por usuário (`currentUser`, sem exigir privilégios de administrador).
+- Caso o Windows exiba o aviso do SmartScreen ("O Windows protegeu o seu PC"),
+  é porque o executável não possui certificado pago de assinatura de código;
+  basta clicar em "Mais informações" -> "Executar assim mesmo".
+
+Como gerar novamente a partir do Linux (já configurado nesta máquina):
+  ./scripts/build-windows-from-linux.sh
+
+Como gerar o instalador `.exe` e também o `.msi` (WiX) em um PC Windows:
+  .\scripts\build-windows.ps1
+
+Como gerar automaticamente via GitHub Actions:
+  Aba "Actions" -> workflow "Gerar instaladores (Linux e Windows)".

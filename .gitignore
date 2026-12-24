@@ -1,0 +1,33 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.swp
+*.swo
+.env
+.env.*
+
+# Rust / Tauri build outputs
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# Arch Linux packaging outputs
+packaging/arch/pkg/
+packaging/arch/src/
+*.pkg.tar.zst
+*.pkg.tar.xz
+
+# Binary installers & packages (never push builds to GitHub)
+*.deb
+*.rpm
+*.AppImage
+*.exe
+*.msi
+*.dmg
+*.nsis
+instaladores/linux/*
+instaladores/windows/*
+!instaladores/windows/LEIA-ME.txt

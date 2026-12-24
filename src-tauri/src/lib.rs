@@ -1,0 +1,142 @@
+use std::sync::OnceLock;
+
+static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
+
+fn build_alarm_wav() -> Vec<u8> {
+    let sample_rate: u32 = 44_100;
+    let duration_secs: f64 = 1.75;
+    let num_samples = (sample_rate as f64 * duration_secs) as usize;
+
+    // Two crisp pleasant bell bursts: C5 -> E5 -> G5
+    let notes: &[(f64, f64, f64)] = &[
+        (523.25, 0.00, 0.34),
+        (659.25, 0.14, 0.36),
+        (783.99, 0.28, 0.48),
+        (523.25, 0.86, 0.34),
+        (659.25, 1.00, 0.36),
+        (783.99, 1.14, 0.56),
+    ];
+
+    let data_bytes = (num_samples * 2) as u32;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+
+    // RIFF/WAVE header (PCM, 1 channel, 44.1kHz, 16-bit LE)
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    wav.extend_from_slice(&1u16.to_le_bytes()); // mono
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&(sample_rate * 2).to_le_bytes()); // byte rate
+    wav.extend_from_slice(&2u16.to_le_bytes()); // block align
+    wav.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+
+    let two_pi = std::f64::consts::TAU;
+    for i in 0..num_samples {
+        let t = i as f64 / sample_rate as f64;
+        let mut sample = 0.0f64;
+
+        for &(freq, start, dur) in notes {
+            let local = t - start;
+            if local >= 0.0 && local <= dur {
+                let attack = (local / 0.012).min(1.0);
+                let decay = (-local * 5.2).exp();
+                let env = attack * decay;
+                // Fundamental + subtle second harmonic for a bell-like chime
+                let wave = (two_pi * freq * local).sin()
+                    + 0.25 * (two_pi * freq * 2.0 * local).sin();
+                sample += 0.36 * env * wave;
+            }
+        }
+
+        let clamped = sample.clamp(-0.95, 0.95);
+        let pcm = (clamped * i16::MAX as f64) as i16;
+        wav.extend_from_slice(&pcm.to_le_bytes());
+    }
+
+    wav
+}
+
+fn alarm_wav_bytes() -> &'static [u8] {
+    ALARM_WAV.get_or_init(build_alarm_wav).as_slice()
+}
+
+#[cfg(target_os = "linux")]
+fn play_native_alarm() -> bool {
+    use std::fs;
+    use std::process::{Command, Stdio};
+
+    let wav = alarm_wav_bytes();
+    let path = std::env::temp_dir().join("ciclo-de-estudos-alarm.wav");
+    let needs_write = match fs::metadata(&path) {
+        Ok(meta) => meta.len() != wav.len() as u64,
+        Err(_) => true,
+    };
+
+    if needs_write && fs::write(&path, wav).is_err() {
+        return false;
+    }
+
+    for player in ["pw-play", "paplay", "aplay"] {
+        if Command::new(player)
+            .arg(&path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .is_ok()
+        {
+            return true;
+        }
+    }
+
+    false
+}
+
+#[cfg(target_os = "windows")]
+fn play_native_alarm() -> bool {
+    use std::ffi::c_void;
+
+    #[link(name = "winmm")]
+    extern "system" {
+        fn PlaySoundW(psz_sound: *const c_void, hmod: *mut c_void, fdw_sound: u32) -> i32;
+    }
+
+    const SND_ASYNC: u32 = 0x0001;
+    const SND_NODEFAULT: u32 = 0x0002;
+    const SND_MEMORY: u32 = 0x0004;
+
+    let wav = alarm_wav_bytes();
+    // Safety: `wav` lives in a `'static` `OnceLock<Vec<u8>>`, so the pointer
+    // remains valid for the entire duration of async playback.
+    let result = unsafe {
+        PlaySoundW(
+            wav.as_ptr() as *const c_void,
+            std::ptr::null_mut(),
+            SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
+        )
+    };
+    result != 0
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+fn play_native_alarm() -> bool {
+    false
+}
+
+#[tauri::command]
+fn play_alarm() -> bool {
+    play_native_alarm()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![play_alarm])
+        .run(tauri::generate_context!())
+        .expect("error while running Ciclo de Estudos");
+}

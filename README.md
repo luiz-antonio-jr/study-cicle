@@ -1,0 +1,107 @@
+# Ciclo de Estudos com Pomodoro
+
+Aplicação **desktop (Linux e Windows via Tauri v2)** e **web** para planejar seu ciclo semanal de estudos por **dificuldade** e **peso**, com **Pomodoro integrado**, **tema escuro/claro** e salvamento local offline.
+
+## Funcionalidades
+
+- **1. Meta de horas líquidas semanais:** defina quantas horas pretende estudar por semana (com atalhos rápidos de `10h` a `40h` e suporte a frações).
+- **2. Matérias, dificuldade e peso:** cadastre suas matérias definindo **dificuldade** (**Fácil**, **Média**, **Difícil**) e **peso/importância** (`1` a `5`) separadamente, com edição rápida inline e prévia ao vivo.
+- **3. Cálculo proporcional exato:** calcula o índice de cada matéria pela fórmula `Índice = Dificuldade × Peso` e distribui os minutos usando o método dos maiores restos (*Largest Remainder Method*), garantindo que a soma feche exatamente com a meta semanal.
+- **4. Painel do Ciclo:** acompanhe a meta semanal, o total estudado, a distribuição visual por matéria e o progresso individual de cada uma.
+- **5. Pomodoro integrado:** ao clicar em **Estudar** em uma matéria, o cronômetro Pomodoro abre com:
+  - Modos **Foco**, **Pausa curta** e **Pausa longa**
+  - Anel de progresso visual e atualização do título da janela/aba
+  - Presets configuráveis (`25/5/15`, `50/10/20` ou valores personalizados)
+  - Alarme sonoro ao finalizar o bloco — nativo no desktop (PipeWire/PulseAudio/ALSA no Linux e Win32 no Windows) e via Web Audio API / `<audio>` na web — com botão de ativar/desativar e **Testar alarme** nas configurações
+  - Salvamento automático ao concluir um bloco de foco ou salvamento parcial com um clique (**Salvar e sair**)
+- **Tema escuro / claro:** alterne entre os temas direto pelo cabeçalho; sua preferência fica salva no navegador/app (com detecção automática da preferência do sistema na primeira visita).
+- **Persistência local:** seus dados e progresso ficam salvos automaticamente no `localStorage`.
+
+---
+
+## Como usar no Desktop (Linux)
+
+### Pré-requisitos (desenvolvimento/compilação)
+- Rust (`rustc` / `cargo`)
+- `tauri-cli` v2 (`cargo install tauri-cli --version "^2" --locked`)
+- Bibliotecas do sistema: `webkit2gtk-4.1`, `gtk3`, `libsoup3`, `openssl`, `librsvg`
+
+### Rodar em modo desenvolvimento
+```bash
+cargo tauri dev
+```
+
+### Gerar instaladores Linux
+```bash
+# Pacotes universais via Tauri (.deb, .rpm e, quando suportado, .AppImage)
+cargo tauri build --bundles deb,rpm
+```
+Os instaladores gerados ficam em:
+- **Debian / Ubuntu:** `src-tauri/target/release/bundle/deb/*.deb`
+- **Fedora / openSUSE / RHEL:** `src-tauri/target/release/bundle/rpm/*.rpm`
+- **AppImage (quando disponível):** `src-tauri/target/release/bundle/appimage/*.AppImage`
+
+Para copiar todos os instaladores Linux já gerados (incluindo `.pkg.tar.zst` do Arch/CachyOS) para a pasta `instaladores/linux/`:
+```bash
+./scripts/collect-linux-installers.sh
+```
+
+### Instalar no CachyOS / Arch Linux (`.pkg.tar.zst`)
+Após compilar o binário de release (`cargo tauri build --bundles deb,rpm` ou `cargo tauri build --no-bundle`):
+```bash
+cd packaging/arch
+makepkg -f
+sudo pacman -U ciclo-de-estudos-0.1.0-1-x86_64.pkg.tar.zst
+```
+Isso instala o executável `/usr/bin/ciclo-de-estudos`, o atalho no menu de aplicativos (`.desktop`) e os ícones em `/usr/share/icons/hicolor/`.
+
+---
+
+## Como gerar os instaladores para Windows (`.exe` e `.msi`)
+
+O projeto já está configurado em `src-tauri/tauri.conf.json` com suporte a **NSIS (`.exe`, português do Brasil)** e **WiX (`.msi`, `pt-BR`)**, além de ícone multi-resolução (`src-tauri/icons/icon.ico`).
+
+### Gerar o instalador `.exe` (NSIS) direto do Linux (sem Windows e sem GitHub)
+Com `rustup` (target `x86_64-pc-windows-msvc`), `cargo-xwin` e `makensis` (NSIS) configurados em `~/.cargo/bin` e `~/.local/bin`:
+```bash
+./scripts/build-windows-from-linux.sh
+```
+O instalador `*-setup.exe` será gerado e copiado automaticamente para `instaladores/windows/`.
+
+### Gerar `.exe` e `.msi` em um PC Windows
+No Windows, com **Rust**, **WebView2** (já presente no Windows 10/11), **MSVC Build Tools** e `tauri-cli` v2 instalados:
+```powershell
+.\scripts\build-windows.ps1
+```
+O script executa `cargo tauri build` e copia automaticamente os instaladores para `instaladores\windows\`.
+
+Sem um PC Windows, você também pode disparar o workflow `.github/workflows/build-installers.yml` no GitHub Actions (manualmente ou criando uma tag `v*`) e baixar os artefatos `instaladores-linux` e `instaladores-windows`.
+
+Os instaladores originais também são gerados em:
+- **NSIS (`.exe`):** `src-tauri\target\release\bundle\nsis\*.exe`
+- **WiX (`.msi`):** `src-tauri\target\release\bundle\msi\*.msi`
+
+---
+
+## Como usar a versão Web
+
+1. **Direto no navegador:** abra `web/index.html`.
+2. **Via servidor local (Python):**
+```bash
+python3 -m http.server 8000 --directory web
+```
+Depois acesse `http://localhost:8000`.
+
+---
+
+## Estrutura do projeto
+
+- `web/` — interface única compartilhada por **Web**, **Linux** e **Windows** (HTML, CSS e JS)
+  - `index.html`, `css/styles.css`, `js/theme-init.js`, `js/cycle.js`, `js/storage.js`, `js/pomodoro.js`, `js/app.js`
+- `src-tauri/` — projeto desktop Tauri v2 (Linux e Windows)
+  - `tauri.conf.json`, `Cargo.toml`, `build.rs`, `src/main.rs`, `src/lib.rs`, `capabilities/default.json`, `icons/`
+- `assets/app-icon.svg` — ícone vetorial fonte
+- `packaging/arch/` — `PKGBUILD` e arquivo `.desktop` nativo para CachyOS / Arch Linux
+- `instaladores/` — pasta local para organizar os instaladores `linux/` (`.pkg.tar.zst`, `.deb`, `.rpm`) e `windows/` (`.exe`, `.msi`); os binários são ignorados pelo `.gitignore`
+- `scripts/` — utilitários `collect-linux-installers.sh`, `build-windows-from-linux.sh` e `build-windows.ps1`
+- `.github/workflows/build-installers.yml` — workflow de build automático para Linux e Windows
