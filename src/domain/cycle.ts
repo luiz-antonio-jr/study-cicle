@@ -2,16 +2,55 @@ import { getChecklistSummary } from './checklist';
 import type {
   CalculatedSubject,
   CycleCalculation,
+  CycleConfig,
+  CycleConfigFieldKey,
+  CycleConfigRawInput,
+  CycleConfigValidationResult,
   DifficultyInfo,
   DifficultyKey,
+  DifficultyMultipliers,
   HoursValidationResult,
   Subject,
+  SubjectColorOption,
+  WeightValues,
 } from './types';
 
+export const MIN_MULTIPLIER = 0.01;
+export const MAX_MULTIPLIER = 100;
+
+export const DEFAULT_DIFFICULTY_MULTIPLIERS: Readonly<DifficultyMultipliers> = {
+  easy: 1,
+  medium: 2,
+  hard: 3,
+};
+
+export const DEFAULT_WEIGHT_VALUES: readonly [number, number, number, number, number] = [
+  1, 2, 3, 4, 5,
+];
+
+export function getDefaultCycleConfig(): CycleConfig {
+  return {
+    difficultyMultipliers: {
+      easy: DEFAULT_DIFFICULTY_MULTIPLIERS.easy,
+      medium: DEFAULT_DIFFICULTY_MULTIPLIERS.medium,
+      hard: DEFAULT_DIFFICULTY_MULTIPLIERS.hard,
+    },
+    weightValues: [
+      DEFAULT_WEIGHT_VALUES[0],
+      DEFAULT_WEIGHT_VALUES[1],
+      DEFAULT_WEIGHT_VALUES[2],
+      DEFAULT_WEIGHT_VALUES[3],
+      DEFAULT_WEIGHT_VALUES[4],
+    ],
+  };
+}
+
+export const DEFAULT_CYCLE_CONFIG: CycleConfig = getDefaultCycleConfig();
+
 export const DIFFICULTIES: Record<DifficultyKey, DifficultyInfo> = {
-  easy: { key: 'easy', label: 'Fácil', factor: 1 },
-  medium: { key: 'medium', label: 'Média', factor: 2 },
-  hard: { key: 'hard', label: 'Difícil', factor: 3 },
+  easy: { key: 'easy', label: 'Fácil', factor: DEFAULT_DIFFICULTY_MULTIPLIERS.easy },
+  medium: { key: 'medium', label: 'Média', factor: DEFAULT_DIFFICULTY_MULTIPLIERS.medium },
+  hard: { key: 'hard', label: 'Difícil', factor: DEFAULT_DIFFICULTY_MULTIPLIERS.hard },
 };
 
 export const DIFFICULTY_ORDER: readonly DifficultyKey[] = ['easy', 'medium', 'hard'];
@@ -20,30 +59,188 @@ export const WEIGHT_OPTIONS: readonly number[] = [1, 2, 3, 4, 5];
 
 export const DEFAULT_WEIGHT = 1;
 
-export const SUBJECT_COLORS: readonly string[] = [
-  '#4f46e5', // indigo
-  '#0d9488', // teal
-  '#d97706', // amber
-  '#e11d48', // rose
-  '#059669', // emerald
-  '#7c3aed', // violet
-  '#0284c7', // sky
-  '#ea580c', // orange
-  '#c026d3', // fuchsia
-  '#0891b2', // cyan
+export const SUBJECT_COLOR_OPTIONS: readonly SubjectColorOption[] = [
+  { hex: '#4f46e5', label: 'Índigo' },
+  { hex: '#0d9488', label: 'Turquesa' },
+  { hex: '#d97706', label: 'Âmbar' },
+  { hex: '#e11d48', label: 'Carmim' },
+  { hex: '#059669', label: 'Esmeralda' },
+  { hex: '#7c3aed', label: 'Violeta' },
+  { hex: '#0284c7', label: 'Azul-celeste' },
+  { hex: '#ea580c', label: 'Laranja' },
+  { hex: '#c026d3', label: 'Fúcsia' },
+  { hex: '#0891b2', label: 'Ciano' },
+  { hex: '#2563eb', label: 'Azul royal' },
+  { hex: '#dc2626', label: 'Vermelho' },
+  { hex: '#65a30d', label: 'Verde-lima' },
+  { hex: '#db2777', label: 'Rosa' },
+  { hex: '#ca8a04', label: 'Dourado' },
+  { hex: '#64748b', label: 'Ardósia' },
 ];
 
+export const SUBJECT_COLORS: readonly string[] = SUBJECT_COLOR_OPTIONS.map((option) => option.hex);
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const FALLBACK_COLOR = '#4f46e5';
+
+export function isValidHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX_COLOR_RE.test(value);
+}
+
+export function normalizeHexColor(value: unknown, fallback: string): string {
+  if (isValidHexColor(value)) {
+    return value.toLowerCase();
+  }
+  return fallback;
+}
+
+export function getColorLabel(hex: string): string {
+  const normalized = hex.toLowerCase();
+  const match = SUBJECT_COLOR_OPTIONS.find((option) => option.hex.toLowerCase() === normalized);
+  return match ? match.label : hex;
+}
 
 export function isDifficultyKey(value: unknown): value is DifficultyKey {
   return value === 'easy' || value === 'medium' || value === 'hard';
 }
 
-export function getDifficulty(key: unknown): DifficultyInfo {
-  if (isDifficultyKey(key)) {
-    return DIFFICULTIES[key];
+export function sanitizeMultiplier(value: unknown, fallback: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0 || num > MAX_MULTIPLIER) {
+    return fallback;
   }
-  return DIFFICULTIES.medium;
+  const rounded = Math.round(num * 100) / 100;
+  return rounded >= MIN_MULTIPLIER ? rounded : fallback;
+}
+
+export function sanitizeCycleConfig(raw: unknown): CycleConfig {
+  const defaults = getDefaultCycleConfig();
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
+  const record = raw as Record<string, unknown>;
+  const rawDiff =
+    record.difficultyMultipliers && typeof record.difficultyMultipliers === 'object'
+      ? (record.difficultyMultipliers as Record<string, unknown>)
+      : {};
+
+  const difficultyMultipliers: DifficultyMultipliers = {
+    easy: sanitizeMultiplier(rawDiff.easy, defaults.difficultyMultipliers.easy),
+    medium: sanitizeMultiplier(rawDiff.medium, defaults.difficultyMultipliers.medium),
+    hard: sanitizeMultiplier(rawDiff.hard, defaults.difficultyMultipliers.hard),
+  };
+
+  const rawWeights = Array.isArray(record.weightValues) ? record.weightValues : [];
+  const weightValues: WeightValues = [
+    sanitizeMultiplier(rawWeights[0], defaults.weightValues[0]),
+    sanitizeMultiplier(rawWeights[1], defaults.weightValues[1]),
+    sanitizeMultiplier(rawWeights[2], defaults.weightValues[2]),
+    sanitizeMultiplier(rawWeights[3], defaults.weightValues[3]),
+    sanitizeMultiplier(rawWeights[4], defaults.weightValues[4]),
+  ];
+
+  return { difficultyMultipliers, weightValues };
+}
+
+export function isDefaultCycleConfig(config: CycleConfig): boolean {
+  const diff = config.difficultyMultipliers;
+  const weights = config.weightValues;
+  return (
+    diff.easy === DEFAULT_DIFFICULTY_MULTIPLIERS.easy &&
+    diff.medium === DEFAULT_DIFFICULTY_MULTIPLIERS.medium &&
+    diff.hard === DEFAULT_DIFFICULTY_MULTIPLIERS.hard &&
+    weights[0] === DEFAULT_WEIGHT_VALUES[0] &&
+    weights[1] === DEFAULT_WEIGHT_VALUES[1] &&
+    weights[2] === DEFAULT_WEIGHT_VALUES[2] &&
+    weights[3] === DEFAULT_WEIGHT_VALUES[3] &&
+    weights[4] === DEFAULT_WEIGHT_VALUES[4]
+  );
+}
+
+export function parsePositiveMultiplier(rawValue: string): HoursValidationResult {
+  const normalized = rawValue.trim().replace(',', '.');
+  if (!normalized) {
+    return { valid: false, message: 'Informe apenas números positivos maiores que zero.' };
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value <= 0) {
+    return { valid: false, message: 'Informe apenas números positivos maiores que zero.' };
+  }
+  if (value > MAX_MULTIPLIER) {
+    return { valid: false, message: 'Use valores de até 100 para multiplicadores e pesos.' };
+  }
+  const rounded = Math.round(value * 100) / 100;
+  if (rounded < MIN_MULTIPLIER) {
+    return { valid: false, message: 'Informe apenas números positivos maiores que zero.' };
+  }
+  return { valid: true, value: rounded };
+}
+
+export function validateCycleConfigInput(raw: CycleConfigRawInput): CycleConfigValidationResult {
+  const diffChecks: Array<{ key: DifficultyKey; value: string }> = [
+    { key: 'easy', value: raw.easy },
+    { key: 'medium', value: raw.medium },
+    { key: 'hard', value: raw.hard },
+  ];
+
+  const parsedDiff: DifficultyMultipliers = {
+    easy: DEFAULT_DIFFICULTY_MULTIPLIERS.easy,
+    medium: DEFAULT_DIFFICULTY_MULTIPLIERS.medium,
+    hard: DEFAULT_DIFFICULTY_MULTIPLIERS.hard,
+  };
+
+  for (const check of diffChecks) {
+    const result = parsePositiveMultiplier(check.value);
+    if (!result.valid) {
+      return { valid: false, message: result.message, invalidField: check.key };
+    }
+    parsedDiff[check.key] = result.value;
+  }
+
+  const parsedWeights: WeightValues = [
+    DEFAULT_WEIGHT_VALUES[0],
+    DEFAULT_WEIGHT_VALUES[1],
+    DEFAULT_WEIGHT_VALUES[2],
+    DEFAULT_WEIGHT_VALUES[3],
+    DEFAULT_WEIGHT_VALUES[4],
+  ];
+
+  for (let i = 0; i < 5; i += 1) {
+    const fieldKey = `weight-${i + 1}` as CycleConfigFieldKey;
+    const result = parsePositiveMultiplier(raw.weights[i] ?? '');
+    if (!result.valid) {
+      return { valid: false, message: result.message, invalidField: fieldKey };
+    }
+    parsedWeights[i] = result.value;
+  }
+
+  return {
+    valid: true,
+    config: {
+      difficultyMultipliers: parsedDiff,
+      weightValues: parsedWeights,
+    },
+  };
+}
+
+export function getDifficulty(key: unknown, cycleConfig?: CycleConfig): DifficultyInfo {
+  const resolvedKey: DifficultyKey = isDifficultyKey(key) ? key : 'medium';
+  const base = DIFFICULTIES[resolvedKey];
+  if (!cycleConfig) {
+    return base;
+  }
+  const factor = sanitizeMultiplier(cycleConfig.difficultyMultipliers[resolvedKey], base.factor);
+  return { key: base.key, label: base.label, factor };
+}
+
+export function getWeightFactor(weightSlot: number, cycleConfig?: CycleConfig): number {
+  const slot = sanitizeWeight(weightSlot);
+  const index = slot - 1;
+  const fallback = DEFAULT_WEIGHT_VALUES[index] ?? DEFAULT_WEIGHT;
+  if (!cycleConfig) {
+    return fallback;
+  }
+  return sanitizeMultiplier(cycleConfig.weightValues[index], fallback);
 }
 
 export function sanitizeWeight(value: unknown): number {
@@ -62,9 +259,9 @@ export function getNextColor(index: number): string {
 }
 
 export function pickNextColor(subjects: readonly Subject[]): string {
-  const used = new Set(subjects.map((subject) => subject.color));
+  const used = new Set(subjects.map((subject) => subject.color.toLowerCase()));
   for (const candidate of SUBJECT_COLORS) {
-    if (!used.has(candidate)) {
+    if (!used.has(candidate.toLowerCase())) {
       return candidate;
     }
   }
@@ -75,6 +272,7 @@ interface EnrichedSubject {
   subject: Subject;
   diff: DifficultyInfo;
   weight: number;
+  weightFactor: number;
   score: number;
   index: number;
 }
@@ -82,7 +280,7 @@ interface EnrichedSubject {
 interface AllocationEntry {
   index: number;
   score: number;
-  weight: number;
+  weightFactor: number;
   difficultyFactor: number;
   base: number;
   remainder: number;
@@ -96,7 +294,7 @@ export function isSubjectGoalCompleted(
 }
 
 /**
- * Distributes weeklyHours across subjects proportionally by (difficultyFactor * weight)
+ * Distributes weeklyHours across subjects proportionally by (difficultyFactor * weightFactor)
  * using the Largest Remainder Method (Hamilton's method) on integer minutes,
  * guaranteeing sum(allocatedMinutes) === totalMinutes with zero drift.
  */
@@ -104,11 +302,13 @@ export function calculateCycle(
   weeklyHours: number,
   subjects: readonly Subject[],
   focusMinutes = 25,
+  cycleConfig: CycleConfig = DEFAULT_CYCLE_CONFIG,
 ): CycleCalculation {
   const hours = Number(weeklyHours);
   const totalMinutes = Number.isFinite(hours) && hours > 0 ? Math.round(hours * 60) : 0;
   const parsedFocus = Number(focusMinutes);
   const focusMin = Number.isFinite(parsedFocus) && parsedFocus > 0 ? parsedFocus : 25;
+  const safeConfig = sanitizeCycleConfig(cycleConfig);
 
   if (totalMinutes <= 0 || subjects.length === 0) {
     return {
@@ -121,14 +321,16 @@ export function calculateCycle(
 
   let totalScore = 0;
   const enriched: EnrichedSubject[] = subjects.map((subject, index) => {
-    const diff = getDifficulty(subject.difficulty);
+    const diff = getDifficulty(subject.difficulty, safeConfig);
     const weight = sanitizeWeight(subject.weight);
-    const score = diff.factor * weight;
+    const weightFactor = getWeightFactor(weight, safeConfig);
+    const score = diff.factor * weightFactor;
     totalScore += score;
     return {
       subject,
       diff,
       weight,
+      weightFactor,
       score,
       index,
     };
@@ -140,7 +342,7 @@ export function calculateCycle(
     return {
       index: entry.index,
       score: entry.score,
-      weight: entry.weight,
+      weightFactor: entry.weightFactor,
       difficultyFactor: entry.diff.factor,
       base,
       remainder: exact - base,
@@ -154,13 +356,13 @@ export function calculateCycle(
     if (Math.abs(b.remainder - a.remainder) > 1e-9) {
       return b.remainder - a.remainder;
     }
-    if (b.score !== a.score) {
+    if (Math.abs(b.score - a.score) > 1e-9) {
       return b.score - a.score;
     }
-    if (b.weight !== a.weight) {
-      return b.weight - a.weight;
+    if (Math.abs(b.weightFactor - a.weightFactor) > 1e-9) {
+      return b.weightFactor - a.weightFactor;
     }
-    if (b.difficultyFactor !== a.difficultyFactor) {
+    if (Math.abs(b.difficultyFactor - a.difficultyFactor) > 1e-9) {
       return b.difficultyFactor - a.difficultyFactor;
     }
     return a.index - b.index;
@@ -204,6 +406,7 @@ export function calculateCycle(
       difficultyLabel: entry.diff.label,
       difficultyFactor: entry.diff.factor,
       weight: entry.weight,
+      weightFactor: entry.weightFactor,
       score: entry.score,
       color: subject.color || getNextColor(entry.index),
       studiedSeconds,

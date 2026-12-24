@@ -1,13 +1,15 @@
 import { calculateCycle } from '../domain/cycle';
-import { formatDurationSeconds, formatMinutes } from '../domain/formatters';
+import { formatDurationSeconds, formatMinutes, formatMultiplierValue } from '../domain/formatters';
 import type { AppState } from '../domain/types';
 import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
+import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
 
 export interface DashboardStepCallbacks {
   onEditHours(): void;
   onEditCycle(): void;
+  onOpenCycleConfig(): void;
   onRequestResetWeek(): void;
   onCancelResetWeek(): void;
   onConfirmResetWeek(): void;
@@ -16,6 +18,9 @@ export interface DashboardStepCallbacks {
 
 export interface DashboardRenderOptions {
   onStudySubject(subjectId: string): void;
+  openColorPickerSubjectId: string | null;
+  onToggleColorPicker(subjectId: string): void;
+  onUpdateColor(subjectId: string, color: string): void;
   openChecklists: ReadonlySet<string>;
   editingItem: { subjectId: string; itemId: string } | null;
   onToggleChecklistOpen(subjectId: string, open: boolean): void;
@@ -29,7 +34,15 @@ export function renderDashboardStep(
   state: AppState,
   options: DashboardRenderOptions,
 ): void {
-  const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
+  const calc = calculateCycle(
+    state.weeklyHours,
+    state.subjects,
+    state.pomodoroConfig.focusMin,
+    state.cycleConfig,
+  );
+  const { easy, medium, hard } = state.cycleConfig.difficultyMultipliers;
+  const formattedWeights = state.cycleConfig.weightValues.map(formatMultiplierValue).join(', ');
+  el.distributionWeightsSummary.textContent = `Fácil ×${formatMultiplierValue(easy)} • Média ×${formatMultiplierValue(medium)} • Difícil ×${formatMultiplierValue(hard)} | Pesos: ${formattedWeights}`;
   const totalGoalSeconds = calc.totalMinutes * 60;
   let totalStudiedSeconds = 0;
   let totalPomodoros = 0;
@@ -83,7 +96,7 @@ export function renderDashboardStep(
     seg.className = 'distribution-segment';
     seg.style.width = `${item.percentage.toFixed(2)}%`;
     seg.style.backgroundColor = item.color;
-    seg.title = `${item.name} (${item.difficultyLabel}, Peso ${item.weight}) — ${formatMinutes(item.allocatedMinutes)} (${Math.round(item.percentage)}%)`;
+    seg.title = `${item.name} (${item.difficultyLabel}, Peso ${formatMultiplierValue(item.weightFactor)}) — ${formatMinutes(item.allocatedMinutes)} (${Math.round(item.percentage)}%)`;
     el.distributionBar.appendChild(seg);
 
     const leg = document.createElement('div');
@@ -119,9 +132,24 @@ export function renderDashboardStep(
     const titleWrap = document.createElement('div');
     titleWrap.className = 'subject-card-title-wrap';
 
+    const titleRow = document.createElement('div');
+    titleRow.className = 'subject-card-title-row';
+
+    const isColorOpen = options.openColorPickerSubjectId === item.id;
+    const colorTrigger = createSubjectColorTrigger({
+      subjectId: item.id,
+      subjectName: item.name,
+      currentColor: item.color,
+      isOpen: isColorOpen,
+      onToggle: options.onToggleColorPicker,
+    });
+
     const h3 = document.createElement('h3');
     h3.className = 'subject-card-name';
     h3.textContent = item.name;
+
+    titleRow.appendChild(colorTrigger);
+    titleRow.appendChild(h3);
 
     const badgesWrap = document.createElement('div');
     badgesWrap.className = 'subject-badges';
@@ -132,11 +160,11 @@ export function renderDashboardStep(
 
     const weightBadge = document.createElement('span');
     weightBadge.className = 'weight-badge';
-    weightBadge.textContent = `Peso ${item.weight}`;
+    weightBadge.textContent = `Peso ${formatMultiplierValue(item.weightFactor)}`;
 
     badgesWrap.appendChild(badge);
     badgesWrap.appendChild(weightBadge);
-    titleWrap.appendChild(h3);
+    titleWrap.appendChild(titleRow);
     titleWrap.appendChild(badgesWrap);
 
     const alloc = document.createElement('div');
@@ -246,6 +274,16 @@ export function renderDashboardStep(
 
     card.appendChild(accent);
     card.appendChild(top);
+    if (isColorOpen) {
+      card.appendChild(
+        createSubjectColorTray({
+          subjectId: item.id,
+          subjectName: item.name,
+          currentColor: item.color,
+          onSelectColor: options.onUpdateColor,
+        }),
+      );
+    }
     card.appendChild(progressWrap);
     card.appendChild(checklistEl);
     card.appendChild(footer);
@@ -259,6 +297,7 @@ export function bindDashboardStepEvents(
   callbacks: Omit<DashboardStepCallbacks, 'onStudySubject'>,
 ): void {
   el.btnDashboardEditHours.addEventListener('click', callbacks.onEditHours, { signal });
+  el.btnDashboardCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
   el.btnEditCycle.addEventListener('click', callbacks.onEditCycle, { signal });
   el.btnResetWeek.addEventListener('click', callbacks.onRequestResetWeek, { signal });
   el.btnCancelReset.addEventListener('click', callbacks.onCancelResetWeek, { signal });

@@ -134,3 +134,12 @@ export function formatCompactDuration(totalSeconds: number): string {
   }
   return `${hours}h${pad2(remainder)}`;
 }
+
+export function formatMultiplierValue(value: number): string {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return '1';
+  }
+  const rounded = Math.round(numeric * 100) / 100;
+  return String(rounded).replace('.', ',');
+}

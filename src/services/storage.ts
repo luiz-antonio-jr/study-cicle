@@ -1,5 +1,11 @@
 import { sanitizeChecklist } from '../domain/checklist';
-import { getNextColor, isDifficultyKey } from '../domain/cycle';
+import {
+  getDefaultCycleConfig,
+  getNextColor,
+  isDifficultyKey,
+  normalizeHexColor,
+  sanitizeCycleConfig,
+} from '../domain/cycle';
 import { sanitizeStudySessions } from '../domain/history';
 import type {
   AppState,
@@ -11,8 +17,6 @@ import type {
 } from '../domain/types';
 
 export const STORAGE_KEY = 'study-cycle-mvp:v1';
-
-const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 function isStepName(value: unknown): value is StepName {
   return (
@@ -53,6 +57,7 @@ export function getDefaultState(): AppState {
       longBreakMin: 15,
       soundEnabled: true,
     },
+    cycleConfig: getDefaultCycleConfig(),
   };
 }
 
@@ -74,10 +79,7 @@ export function sanitizeSubject(raw: unknown, index: number): Subject | null {
   const rawPomos = Number(record.completedPomodoros);
   const completedPomodoros = Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0));
   const colorFallback = getNextColor(index);
-  const color =
-    typeof record.color === 'string' && HEX_COLOR_RE.test(record.color)
-      ? record.color
-      : colorFallback;
+  const color = normalizeHexColor(record.color, colorFallback);
 
   return {
     id,
@@ -154,6 +156,7 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
       studySessions,
       theme,
       pomodoroConfig: sanitizeConfig(record.pomodoroConfig),
+      cycleConfig: sanitizeCycleConfig(record.cycleConfig),
     };
   } catch {
     return defaults;

@@ -1510,4 +1510,300 @@ describe('app integration flows', () => {
     getRequiredElement<HTMLButtonElement>('#btn-evo-detail-prev').click();
     expect(getRequiredElement('#evo-selected-day-title').textContent).toBe('Semana 12/01 – 18/01');
   });
+
+  it('validates custom cycle multipliers/weights, applies recalculation across views, restores defaults, and persists', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 10,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Direito',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 's2',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 2,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+          {
+            id: 's3',
+            name: 'Física',
+            difficulty: 'hard',
+            weight: 3,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#d97706',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, soundEnabled: true },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const openBtn = getRequiredElement<HTMLButtonElement>('#btn-open-cycle-config');
+    openBtn.focus();
+    openBtn.click();
+
+    const modal = getRequiredElement<HTMLElement>('#cycle-config-modal');
+    const appShell = getRequiredElement<HTMLElement>('.app-shell');
+    expect(modal.classList.contains('hidden')).toBe(false);
+    expect(appShell.hasAttribute('inert')).toBe(true);
+
+    const easyInput = getRequiredElement<HTMLInputElement>('#cfg-diff-easy');
+    const mediumInput = getRequiredElement<HTMLInputElement>('#cfg-diff-medium');
+    const hardInput = getRequiredElement<HTMLInputElement>('#cfg-diff-hard');
+    const w2Input = getRequiredElement<HTMLInputElement>('#cfg-weight-2');
+    const w3Input = getRequiredElement<HTMLInputElement>('#cfg-weight-3');
+    const w4Input = getRequiredElement<HTMLInputElement>('#cfg-weight-4');
+    const w5Input = getRequiredElement<HTMLInputElement>('#cfg-weight-5');
+    const form = getRequiredElement<HTMLFormElement>('#cycle-config-form');
+    const errorEl = getRequiredElement<HTMLElement>('#cycle-config-error');
+
+    // Reject 0, negative, non-numeric, and > 100
+    for (const [input, badValue, expectedMsg] of [
+      [easyInput, '0', 'Informe apenas números positivos maiores que zero.'],
+      [mediumInput, '-2', 'Informe apenas números positivos maiores que zero.'],
+      [w3Input, 'abc', 'Informe apenas números positivos maiores que zero.'],
+      [hardInput, '150', 'Use valores de até 100 para multiplicadores e pesos.'],
+    ] as const) {
+      input.value = badValue;
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      expect(errorEl.classList.contains('hidden')).toBe(false);
+      expect(errorEl.textContent).toBe(expectedMsg);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(input);
+      // Editing clears error state
+      input.value = '1';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(input.hasAttribute('aria-invalid')).toBe(false);
+      expect(errorEl.classList.contains('hidden')).toBe(true);
+    }
+
+    // Apply custom multipliers & weights: easy=1, medium=2,5, hard=5 | weights=1, 2, 4, 6, 8
+    easyInput.value = '1';
+    mediumInput.value = '2,5';
+    hardInput.value = '5';
+    w2Input.value = '2';
+    w3Input.value = '4';
+    w4Input.value = '6';
+    w5Input.value = '8';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(appShell.hasAttribute('inert')).toBe(false);
+    expect(document.activeElement).toBe(openBtn);
+
+    // Step 2 previews recalculate immediately (600min split across scores 1, 5, 20 -> 23, 115, 462)
+    const previews = [...document.querySelectorAll('.setup-subject-preview strong')].map(
+      (n) => n.textContent,
+    );
+    expect(previews).toEqual(['23min', '1h 55min', '7h 42min']);
+    // Weight buttons display updated values
+    const addWeightLabels = [...document.querySelectorAll('#add-weight-control [data-weight]')].map(
+      (n) => n.textContent,
+    );
+    expect(addWeightLabels).toEqual(['1', '2', '4', '6', '8']);
+
+    // Go to Dashboard and confirm summary, badges, and Pomodoro badge reflect custom config
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
+      'Fácil ×1 • Média ×2,5 • Difícil ×5 | Pesos: 1, 2, 4, 6, 8',
+    );
+    const weightBadges = [...document.querySelectorAll('.subject-card .weight-badge')].map(
+      (n) => n.textContent,
+    );
+    expect(weightBadges).toEqual(['Peso 1', 'Peso 2', 'Peso 4']);
+
+    document.querySelectorAll<HTMLButtonElement>('.subject-card .btn-study')[2]?.click();
+    expect(getRequiredElement('#pomo-subject-weight').textContent).toBe('Peso 4');
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-close').click();
+
+    // Reload app and verify persistence
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
+      'Fácil ×1 • Média ×2,5 • Difícil ×5 | Pesos: 1, 2, 4, 6, 8',
+    );
+
+    // Open modal from Dashboard and restore defaults
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-cycle-config').click();
+    const reloadedModal = getRequiredElement<HTMLElement>('#cycle-config-modal');
+    const reloadedAppShell = getRequiredElement<HTMLElement>('.app-shell');
+    expect(reloadedModal.classList.contains('hidden')).toBe(false);
+    getRequiredElement<HTMLButtonElement>('#btn-reset-cycle-config').click();
+    expect(getRequiredElement<HTMLInputElement>('#cfg-diff-medium').value).toBe('2');
+    expect(getRequiredElement<HTMLInputElement>('#cfg-diff-hard').value).toBe('3');
+    expect(getRequiredElement<HTMLInputElement>('#cfg-weight-3').value).toBe('3');
+    expect(getRequiredElement<HTMLElement>('#cycle-config-status').textContent).toBe(
+      'Valores padrão restaurados.',
+    );
+    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
+      'Fácil ×1 • Média ×2 • Difícil ×3 | Pesos: 1, 2, 3, 4, 5',
+    );
+
+    // Close modal via Escape
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(reloadedModal.classList.contains('hidden')).toBe(true);
+    expect(reloadedAppShell.hasAttribute('inert')).toBe(false);
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      cycleConfig: {
+        difficultyMultipliers: { easy: number; medium: number; hard: number };
+        weightValues: number[];
+      };
+    };
+    expect(persisted.cycleConfig).toEqual({
+      difficultyMultipliers: { easy: 1, medium: 2, hard: 3 },
+      weightValues: [1, 2, 3, 4, 5],
+    });
+  });
+
+  it('supports choosing a color from the 16-color palette when adding and editing subjects across all views', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 4,
+        subjects: [],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: { focusMin: 1, shortBreakMin: 1, longBreakMin: 2, soundEnabled: true },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const addSwatches = document.querySelectorAll<HTMLButtonElement>(
+      '#add-color-control .color-swatch-btn',
+    );
+    expect(addSwatches).toHaveLength(16);
+
+    // Pick Royal Blue (#2563eb) when adding the first subject
+    const royalBlueBtn = getRequiredElement<HTMLButtonElement>(
+      '#add-color-control [data-color="#2563eb"]',
+    );
+    royalBlueBtn.click();
+    expect(
+      getRequiredElement('#add-color-control [data-color="#2563eb"]').getAttribute('aria-checked'),
+    ).toBe('true');
+
+    const nameInput = getRequiredElement<HTMLInputElement>('#subject-name-input');
+    const subjectForm = getRequiredElement<HTMLFormElement>('#subject-form');
+    nameInput.value = 'Biologia';
+    subjectForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    // Next-add selection auto-advances to an unused color (not #2563eb)
+    expect(
+      getRequiredElement('#add-color-control [data-color="#2563eb"]').getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(
+      getRequiredElement('#add-color-control [data-color="#4f46e5"]').getAttribute('aria-checked'),
+    ).toBe('true');
+
+    // Change Biology color in Step 2 to Lime Green (#65a30d)
+    getRequiredElement<HTMLButtonElement>('.setup-subject-row .subject-color-btn').click();
+    expect(
+      getRequiredElement<HTMLButtonElement>('.setup-subject-row .subject-color-btn').getAttribute(
+        'aria-expanded',
+      ),
+    ).toBe('true');
+    const step2Lime = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row .subject-color-tray [data-color="#65a30d"]',
+    );
+    step2Lime.click();
+    expect(document.querySelector('.setup-subject-row .subject-color-tray')).toBeNull();
+    expect(
+      getRequiredElement<HTMLElement>('.setup-subject-row .subject-dot').style.backgroundColor,
+    ).toBe('#65a30d');
+
+    // Record a session from Dashboard to verify color updates in Evolution too
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    getRequiredElement<HTMLButtonElement>('.subject-card .btn-study').click();
+    expect(getRequiredElement<HTMLElement>('#pomo-subject-dot').style.backgroundColor).toBe(
+      '#65a30d',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(30_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+
+    // Test Escape closes an open color tray without affecting anything else
+    const dashTrigger = getRequiredElement<HTMLButtonElement>('.subject-card .subject-color-btn');
+    dashTrigger.click();
+    expect(document.querySelector('.subject-card .subject-color-tray')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.subject-card .subject-color-tray')).toBeNull();
+
+    // Reopen on Dashboard and switch Biology to Pink (#db2777)
+    getRequiredElement<HTMLButtonElement>('.subject-card .subject-color-btn').click();
+    getRequiredElement<HTMLButtonElement>(
+      '.subject-card .subject-color-tray [data-color="#db2777"]',
+    ).click();
+
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card .subject-card-accent').style.backgroundColor,
+    ).toBe('#db2777');
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card .progress-fill').style.backgroundColor,
+    ).toBe('#db2777');
+    expect(getRequiredElement<HTMLElement>('.distribution-segment').style.backgroundColor).toBe(
+      '#db2777',
+    );
+    expect(
+      getRequiredElement<HTMLElement>('.distribution-legend .subject-dot').style.backgroundColor,
+    ).toBe('#db2777');
+
+    // Pomodoro reflects updated color immediately
+    getRequiredElement<HTMLButtonElement>('.subject-card .btn-study').click();
+    expect(getRequiredElement<HTMLElement>('#pomo-subject-dot').style.backgroundColor).toBe(
+      '#db2777',
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-close').click();
+
+    // Evolution charts and sessions reflect updated color immediately
+    getRequiredElement<HTMLButtonElement>('#btn-nav-evolution').click();
+    expect(
+      getRequiredElement<SVGElement>('#evo-selected-day-content svg.evo-pie-svg .evo-pie-slice')
+        .getAttribute('fill')
+        ?.toLowerCase(),
+    ).toBe('#db2777');
+    expect(
+      getRequiredElement<HTMLElement>('#evo-recent-sessions .evo-session-item .subject-dot').style
+        .backgroundColor,
+    ).toBe('#db2777');
+
+    // Reload app and confirm persisted color
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+    expect(
+      getRequiredElement<HTMLElement>('#evo-recent-sessions .evo-session-item .subject-dot').style
+        .backgroundColor,
+    ).toBe('#db2777');
+  });
 });

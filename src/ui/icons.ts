@@ -165,3 +165,47 @@ export function createChevronRightIcon(): SVGSVGElement {
 
   return svg;
 }
+
+export function createSmallCheckIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '12',
+    height: '12',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '3.2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+
+  svg.appendChild(createSvgElement('polyline', { points: '20 6 9 17 4 12' }));
+
+  return svg;
+}
+
+export function createSlidersIcon(): SVGSVGElement {
+  const svg = createSvgElement('svg', {
+    viewBox: '0 0 24 24',
+    width: '16',
+    height: '16',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '2',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+
+  svg.appendChild(createSvgElement('line', { x1: '4', y1: '21', x2: '4', y2: '14' }));
+  svg.appendChild(createSvgElement('line', { x1: '4', y1: '10', x2: '4', y2: '3' }));
+  svg.appendChild(createSvgElement('line', { x1: '12', y1: '21', x2: '12', y2: '12' }));
+  svg.appendChild(createSvgElement('line', { x1: '12', y1: '8', x2: '12', y2: '3' }));
+  svg.appendChild(createSvgElement('line', { x1: '20', y1: '21', x2: '20', y2: '16' }));
+  svg.appendChild(createSvgElement('line', { x1: '20', y1: '12', x2: '20', y2: '3' }));
+  svg.appendChild(createSvgElement('line', { x1: '1', y1: '14', x2: '7', y2: '14' }));
+  svg.appendChild(createSvgElement('line', { x1: '9', y1: '8', x2: '15', y2: '8' }));
+  svg.appendChild(createSvgElement('line', { x1: '17', y1: '16', x2: '23', y2: '16' }));
+
+  return svg;
+}

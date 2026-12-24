@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { StorageLike } from '../domain/types';
+import { getDefaultCycleConfig } from '../domain/cycle';
+import type { AppState, StorageLike } from '../domain/types';
 import {
   clearState,
   getDefaultState,
@@ -38,6 +39,7 @@ describe('storage', () => {
         longBreakMin: 15,
         soundEnabled: true,
       },
+      cycleConfig: getDefaultCycleConfig(),
     });
   });
 
@@ -188,6 +190,7 @@ describe('storage', () => {
         longBreakMin: 15,
         soundEnabled: true,
       },
+      cycleConfig: getDefaultCycleConfig(),
     });
   });
 
@@ -243,14 +246,14 @@ describe('storage', () => {
 
   it('saves, loads, and clears valid state cleanly', () => {
     const storage = createMemoryStorage();
-    const state = {
-      step: 'dashboard' as const,
+    const state: AppState = {
+      step: 'dashboard',
       weeklyHours: 15,
       subjects: [
         {
           id: 'math',
           name: 'Matemática',
-          difficulty: 'hard' as const,
+          difficulty: 'hard',
           weight: 4,
           studiedSeconds: 1800,
           completedPomodoros: 1,
@@ -268,18 +271,22 @@ describe('storage', () => {
           subjectName: 'Matemática',
           subjectColor: '#4f46e5',
           durationSeconds: 1800,
-          mode: 'focus' as const,
-          status: 'completed' as const,
+          mode: 'focus',
+          status: 'completed',
           dateKey: '2026-12-24',
           completedAt: '2026-12-24T14:00:00.000Z',
         },
       ],
-      theme: 'light' as const,
+      theme: 'light',
       pomodoroConfig: {
         focusMin: 30,
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: false,
+      },
+      cycleConfig: {
+        difficultyMultipliers: { easy: 1.5, medium: 2.5, hard: 4 },
+        weightValues: [1, 2, 3.5, 5, 8],
       },
     };
 
@@ -287,6 +294,49 @@ describe('storage', () => {
     expect(loadState(storage)).toEqual(state);
     expect(clearState(storage)).toBe(true);
     expect(loadState(storage)).toEqual(getDefaultState());
+  });
+
+  it('defaults cycleConfig for legacy v1 state and sanitizes malformed cycleConfig fields per field', () => {
+    const legacyStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 10,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Direito',
+            difficulty: 'medium',
+            weight: 2,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#2563EB',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: { focusMin: 25, shortBreakMin: 5, longBreakMin: 15, soundEnabled: true },
+      }),
+    });
+
+    const legacyLoaded = loadState(legacyStorage);
+    expect(legacyLoaded.cycleConfig).toEqual(getDefaultCycleConfig());
+    expect(legacyLoaded.subjects[0]?.color).toBe('#2563eb');
+
+    const malformedStorage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 10,
+        subjects: [],
+        cycleConfig: {
+          difficultyMultipliers: { easy: 1.25, medium: 0, hard: -5 },
+          weightValues: [1.5, 'bad', 200, 4.5, null],
+        },
+      }),
+    });
+
+    expect(loadState(malformedStorage).cycleConfig).toEqual({
+      difficultyMultipliers: { easy: 1.25, medium: 2, hard: 3 },
+      weightValues: [1.5, 2, 3, 4.5, 5],
+    });
   });
 
   it('handles storage errors gracefully without throwing', () => {

@@ -1,6 +1,7 @@
 import type { StepName } from '../domain/types';
 
 export interface AppElements {
+  appShell: HTMLElement;
   stepper: HTMLElement;
   stepNavButtons: NodeListOf<HTMLButtonElement>;
   headerActions: HTMLElement;
@@ -24,10 +25,12 @@ export interface AppElements {
   // Step 2
   setupHoursDisplay: HTMLElement;
   btnChangeHours: HTMLButtonElement;
+  btnOpenCycleConfig: HTMLButtonElement;
   subjectForm: HTMLFormElement;
   subjectNameInput: HTMLInputElement;
   addDifficultyButtons: NodeListOf<HTMLButtonElement>;
   addWeightButtons: NodeListOf<HTMLButtonElement>;
+  addColorControl: HTMLElement;
   subjectError: HTMLElement;
   setupSubjectCount: HTMLElement;
   setupTotalPreview: HTMLElement;
@@ -50,6 +53,8 @@ export interface AppElements {
   kpiPomodoroTotal: HTMLElement;
   distributionBar: HTMLElement;
   distributionLegend: HTMLElement;
+  distributionWeightsSummary: HTMLElement;
+  btnDashboardCycleConfig: HTMLButtonElement;
   dashboardSubjectsList: HTMLElement;
   btnEditCycle: HTMLButtonElement;
   btnResetWeek: HTMLButtonElement;
@@ -127,6 +132,24 @@ export interface AppElements {
   btnPomoToggle: HTMLButtonElement;
   btnPomoSaveExit: HTMLButtonElement;
   pomoChecklistContainer: HTMLElement;
+
+  // Cycle Config Modal
+  cycleConfigModal: HTMLElement;
+  cycleConfigForm: HTMLFormElement;
+  btnCloseCycleConfig: HTMLButtonElement;
+  cfgDiffEasy: HTMLInputElement;
+  cfgDiffMedium: HTMLInputElement;
+  cfgDiffHard: HTMLInputElement;
+  cfgWeight1: HTMLInputElement;
+  cfgWeight2: HTMLInputElement;
+  cfgWeight3: HTMLInputElement;
+  cfgWeight4: HTMLInputElement;
+  cfgWeight5: HTMLInputElement;
+  cycleConfigError: HTMLElement;
+  cycleConfigStatus: HTMLElement;
+  btnResetCycleConfig: HTMLButtonElement;
+  btnCancelCycleConfig: HTMLButtonElement;
+  btnApplyCycleConfig: HTMLButtonElement;
 }
 
 function getById<T extends Element>(root: ParentNode, id: string): T {
@@ -148,6 +171,7 @@ function queryRequired<T extends Element>(root: ParentNode, selector: string): T
 
 export function queryAppElements(root: Document = document): AppElements {
   return {
+    appShell: queryRequired<HTMLElement>(root, '.app-shell'),
     stepper: getById<HTMLElement>(root, 'stepper'),
     stepNavButtons: root.querySelectorAll<HTMLButtonElement>('[data-step-nav]'),
     headerActions: getById<HTMLElement>(root, 'header-actions'),
@@ -174,12 +198,14 @@ export function queryAppElements(root: Document = document): AppElements {
 
     setupHoursDisplay: getById<HTMLElement>(root, 'setup-hours-display'),
     btnChangeHours: getById<HTMLButtonElement>(root, 'btn-change-hours'),
+    btnOpenCycleConfig: getById<HTMLButtonElement>(root, 'btn-open-cycle-config'),
     subjectForm: getById<HTMLFormElement>(root, 'subject-form'),
     subjectNameInput: getById<HTMLInputElement>(root, 'subject-name-input'),
     addDifficultyButtons: root.querySelectorAll<HTMLButtonElement>(
       '#add-difficulty-control [data-difficulty]',
     ),
     addWeightButtons: root.querySelectorAll<HTMLButtonElement>('#add-weight-control [data-weight]'),
+    addColorControl: getById<HTMLElement>(root, 'add-color-control'),
     subjectError: getById<HTMLElement>(root, 'subject-error'),
     setupSubjectCount: getById<HTMLElement>(root, 'setup-subject-count'),
     setupTotalPreview: getById<HTMLElement>(root, 'setup-total-preview'),
@@ -201,6 +227,8 @@ export function queryAppElements(root: Document = document): AppElements {
     kpiPomodoroTotal: getById<HTMLElement>(root, 'kpi-pomodoro-total'),
     distributionBar: getById<HTMLElement>(root, 'distribution-bar'),
     distributionLegend: getById<HTMLElement>(root, 'distribution-legend'),
+    distributionWeightsSummary: getById<HTMLElement>(root, 'distribution-weights-summary'),
+    btnDashboardCycleConfig: getById<HTMLButtonElement>(root, 'btn-dashboard-cycle-config'),
     dashboardSubjectsList: getById<HTMLElement>(root, 'dashboard-subjects-list'),
     btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
     btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),
@@ -276,5 +304,22 @@ export function queryAppElements(root: Document = document): AppElements {
     btnPomoToggle: getById<HTMLButtonElement>(root, 'btn-pomo-toggle'),
     btnPomoSaveExit: getById<HTMLButtonElement>(root, 'btn-pomo-save-exit'),
     pomoChecklistContainer: getById<HTMLElement>(root, 'pomo-checklist-container'),
+
+    cycleConfigModal: getById<HTMLElement>(root, 'cycle-config-modal'),
+    cycleConfigForm: getById<HTMLFormElement>(root, 'cycle-config-form'),
+    btnCloseCycleConfig: getById<HTMLButtonElement>(root, 'btn-close-cycle-config'),
+    cfgDiffEasy: getById<HTMLInputElement>(root, 'cfg-diff-easy'),
+    cfgDiffMedium: getById<HTMLInputElement>(root, 'cfg-diff-medium'),
+    cfgDiffHard: getById<HTMLInputElement>(root, 'cfg-diff-hard'),
+    cfgWeight1: getById<HTMLInputElement>(root, 'cfg-weight-1'),
+    cfgWeight2: getById<HTMLInputElement>(root, 'cfg-weight-2'),
+    cfgWeight3: getById<HTMLInputElement>(root, 'cfg-weight-3'),
+    cfgWeight4: getById<HTMLInputElement>(root, 'cfg-weight-4'),
+    cfgWeight5: getById<HTMLInputElement>(root, 'cfg-weight-5'),
+    cycleConfigError: getById<HTMLElement>(root, 'cycle-config-error'),
+    cycleConfigStatus: getById<HTMLElement>(root, 'cycle-config-status'),
+    btnResetCycleConfig: getById<HTMLButtonElement>(root, 'btn-reset-cycle-config'),
+    btnCancelCycleConfig: getById<HTMLButtonElement>(root, 'btn-cancel-cycle-config'),
+    btnApplyCycleConfig: getById<HTMLButtonElement>(root, 'btn-apply-cycle-config'),
   };
 }

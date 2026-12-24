@@ -2,23 +2,43 @@ import {
   calculateCycle,
   DIFFICULTIES,
   DIFFICULTY_ORDER,
+  getWeightFactor,
   isDifficultyKey,
   sanitizeWeight,
   WEIGHT_OPTIONS,
 } from '../domain/cycle';
-import { formatMinutes } from '../domain/formatters';
+import { formatMinutes, formatMultiplierValue } from '../domain/formatters';
 import type { AppState, DifficultyKey } from '../domain/types';
+import {
+  createSubjectColorTray,
+  createSubjectColorTrigger,
+  renderAddColorPicker,
+} from './color-picker';
 import type { AppElements } from './dom';
-import { createTrashIcon } from './icons';
+import { createSlidersIcon, createTrashIcon } from './icons';
 
 export interface SubjectsStepCallbacks {
   onChangeHours(): void;
-  onAddSubject(name: string, difficulty: DifficultyKey, weight: number): void;
+  onOpenCycleConfig(): void;
+  onAddSubject(name: string, difficulty: DifficultyKey, weight: number, color: string): void;
   onUpdateDifficulty(subjectId: string, difficulty: DifficultyKey): void;
   onUpdateWeight(subjectId: string, weight: number): void;
+  onToggleColorPicker(subjectId: string): void;
+  onUpdateColor(subjectId: string, color: string): void;
   onRemoveSubject(subjectId: string): void;
   onBackToHours(): void;
   onGoDashboard(): void;
+}
+
+export interface SubjectsRenderOptions {
+  selectedAddColor: string;
+  openColorPickerSubjectId: string | null;
+  onSelectAddColor(color: string): void;
+  onUpdateDifficulty(subjectId: string, difficulty: DifficultyKey): void;
+  onUpdateWeight(subjectId: string, weight: number): void;
+  onToggleColorPicker(subjectId: string): void;
+  onUpdateColor(subjectId: string, color: string): void;
+  onRemoveSubject(subjectId: string): void;
 }
 
 export function showSubjectError(el: AppElements, message: string): void {
@@ -34,14 +54,37 @@ export function showSubjectError(el: AppElements, message: string): void {
 export function renderSubjectsStep(
   el: AppElements,
   state: AppState,
-  callbacks: Pick<
-    SubjectsStepCallbacks,
-    'onUpdateDifficulty' | 'onUpdateWeight' | 'onRemoveSubject'
-  >,
+  options: SubjectsRenderOptions,
 ): void {
-  const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
+  const calc = calculateCycle(
+    state.weeklyHours,
+    state.subjects,
+    state.pomodoroConfig.focusMin,
+    state.cycleConfig,
+  );
   el.setupHoursDisplay.textContent = formatMinutes(calc.totalMinutes);
   el.setupSubjectCount.textContent = String(state.subjects.length);
+
+  // Sync difficulty button titles with active multipliers
+  for (const btn of el.addDifficultyButtons) {
+    const key = btn.getAttribute('data-difficulty');
+    if (isDifficultyKey(key)) {
+      const info = DIFFICULTIES[key];
+      const factor = state.cycleConfig.difficultyMultipliers[key];
+      btn.title = `${info.label} (×${formatMultiplierValue(factor)})`;
+    }
+  }
+
+  // Sync add-form weight button labels with active weight values
+  for (const btn of el.addWeightButtons) {
+    const slot = sanitizeWeight(btn.getAttribute('data-weight'));
+    const valueLabel = formatMultiplierValue(getWeightFactor(slot, state.cycleConfig));
+    btn.textContent = valueLabel;
+    btn.setAttribute('aria-label', `${valueLabel} (nível de peso ${slot})`);
+    btn.title = `Peso ${slot}: ${valueLabel}`;
+  }
+
+  renderAddColorPicker(el.addColorControl, options.selectedAddColor, options.onSelectAddColor);
 
   el.setupTotalPreview.textContent =
     state.subjects.length > 0 ? `Total distribuído: ${formatMinutes(calc.totalMinutes)}` : '';
@@ -57,16 +100,21 @@ export function renderSubjectsStep(
     const main = document.createElement('div');
     main.className = 'setup-subject-main';
 
-    const dot = document.createElement('span');
-    dot.className = 'subject-dot';
-    dot.style.backgroundColor = item.color;
+    const isColorOpen = options.openColorPickerSubjectId === item.id;
+    const colorTrigger = createSubjectColorTrigger({
+      subjectId: item.id,
+      subjectName: item.name,
+      currentColor: item.color,
+      isOpen: isColorOpen,
+      onToggle: options.onToggleColorPicker,
+    });
 
     const nameEl = document.createElement('span');
     nameEl.className = 'setup-subject-name';
     nameEl.textContent = item.name;
     nameEl.title = item.name;
 
-    main.appendChild(dot);
+    main.appendChild(colorTrigger);
     main.appendChild(nameEl);
 
     const controlsWrap = document.createElement('div');
@@ -79,14 +127,16 @@ export function renderSubjectsStep(
 
     for (const diffKey of DIFFICULTY_ORDER) {
       const diffInfo = DIFFICULTIES[diffKey];
+      const factor = state.cycleConfig.difficultyMultipliers[diffKey];
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `inline-diff-btn${item.difficulty === diffKey ? ' active' : ''}`;
       btn.setAttribute('data-difficulty', diffKey);
       btn.setAttribute('aria-pressed', item.difficulty === diffKey ? 'true' : 'false');
+      btn.title = `${diffInfo.label} (×${formatMultiplierValue(factor)})`;
       btn.textContent = diffInfo.label;
       btn.addEventListener('click', () => {
-        callbacks.onUpdateDifficulty(item.id, diffKey);
+        options.onUpdateDifficulty(item.id, diffKey);
       });
       diffGroup.appendChild(btn);
     }
@@ -101,15 +151,17 @@ export function renderSubjectsStep(
     weightLabel.textContent = 'Peso';
     weightGroup.appendChild(weightLabel);
 
-    for (const weightVal of WEIGHT_OPTIONS) {
+    for (const weightSlot of WEIGHT_OPTIONS) {
+      const valueLabel = formatMultiplierValue(getWeightFactor(weightSlot, state.cycleConfig));
       const wBtn = document.createElement('button');
       wBtn.type = 'button';
-      wBtn.className = `inline-weight-btn${item.weight === weightVal ? ' active' : ''}`;
-      wBtn.setAttribute('data-weight', String(weightVal));
-      wBtn.setAttribute('aria-pressed', item.weight === weightVal ? 'true' : 'false');
-      wBtn.textContent = String(weightVal);
+      wBtn.className = `inline-weight-btn${item.weight === weightSlot ? ' active' : ''}`;
+      wBtn.setAttribute('data-weight', String(weightSlot));
+      wBtn.setAttribute('aria-pressed', item.weight === weightSlot ? 'true' : 'false');
+      wBtn.title = `Peso ${weightSlot}: ${valueLabel}`;
+      wBtn.textContent = valueLabel;
       wBtn.addEventListener('click', () => {
-        callbacks.onUpdateWeight(item.id, weightVal);
+        options.onUpdateWeight(item.id, weightSlot);
       });
       weightGroup.appendChild(wBtn);
     }
@@ -133,13 +185,25 @@ export function renderSubjectsStep(
     removeBtn.title = 'Remover matéria';
     removeBtn.appendChild(createTrashIcon());
     removeBtn.addEventListener('click', () => {
-      callbacks.onRemoveSubject(item.id);
+      options.onRemoveSubject(item.id);
     });
 
     li.appendChild(main);
     li.appendChild(controlsWrap);
     li.appendChild(preview);
     li.appendChild(removeBtn);
+
+    if (isColorOpen) {
+      li.appendChild(
+        createSubjectColorTray({
+          subjectId: item.id,
+          subjectName: item.name,
+          currentColor: item.color,
+          onSelectColor: options.onUpdateColor,
+        }),
+      );
+    }
+
     el.setupSubjectsList.appendChild(li);
   }
 }
@@ -147,14 +211,19 @@ export function renderSubjectsStep(
 export function bindSubjectsStepEvents(
   el: AppElements,
   signal: AbortSignal,
-  getSelection: () => { difficulty: DifficultyKey; weight: number },
+  getSelection: () => { difficulty: DifficultyKey; weight: number; color: string },
   setSelection: (next: { difficulty?: DifficultyKey; weight?: number }) => void,
   callbacks: Pick<
     SubjectsStepCallbacks,
-    'onChangeHours' | 'onAddSubject' | 'onBackToHours' | 'onGoDashboard'
+    'onChangeHours' | 'onOpenCycleConfig' | 'onAddSubject' | 'onBackToHours' | 'onGoDashboard'
   >,
 ): void {
+  if (el.btnOpenCycleConfig.querySelector('svg') === null) {
+    el.btnOpenCycleConfig.prepend(createSlidersIcon());
+  }
+
   el.btnChangeHours.addEventListener('click', callbacks.onChangeHours, { signal });
+  el.btnOpenCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
 
   for (const btn of el.addDifficultyButtons) {
     btn.addEventListener(
@@ -196,7 +265,12 @@ export function bindSubjectsStepEvents(
     (event) => {
       event.preventDefault();
       const selection = getSelection();
-      callbacks.onAddSubject(el.subjectNameInput.value, selection.difficulty, selection.weight);
+      callbacks.onAddSubject(
+        el.subjectNameInput.value,
+        selection.difficulty,
+        selection.weight,
+        selection.color,
+      );
     },
     { signal },
   );
