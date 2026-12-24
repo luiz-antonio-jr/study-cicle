@@ -368,7 +368,7 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
   });
 
-  it('locks further focus inside Pomodoro modal when subject goal completes during a session', () => {
+  it('continues overtime when subject goal completes mid-session, shows extra time on card, and locks new Pomodoro', () => {
     const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
     localStorage.setItem(
       STORAGE_KEY,
@@ -402,28 +402,94 @@ describe('app integration flows', () => {
     expect(kpiCount.textContent).toBe('0 / 1 concluídas');
 
     getRequiredElement<HTMLButtonElement>('.btn-study').click();
-    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    toggleBtn.click();
     vi.advanceTimersByTime(60_000);
 
     expect(kpiCount.textContent).toBe('1 / 1 concluída');
     expect(kpiCount.classList.contains('all-completed')).toBe(true);
 
+    // Overtime must keep running even after the subject goal is reached mid-session
+    const dialog = getRequiredElement<HTMLElement>('.pomo-dialog');
+    expect(dialog.getAttribute('data-overtime')).toBe('true');
+    expect(getRequiredElement('#pomo-overtime-badge').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:00');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Tempo extra em andamento');
+    expect(toggleBtn.disabled).toBe(false);
+    expect(toggleBtn.textContent).toBe('Pausar');
+    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-complete-text').textContent).toBe(
+      'Meta concluída! +1min registrados em Química. Contando tempo extra...',
+    );
+
+    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
+    expect(nextActionBtn.textContent).toBe('Concluir e fechar');
+
+    // Study 25 extra seconds into overtime and finish
+    vi.advanceTimersByTime(25_000);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:25');
+
+    nextActionBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+    };
+    expect(persisted.subjects[0]?.studiedSeconds).toBe(3625);
+    expect(persisted.subjects[0]?.completedPomodoros).toBe(3);
+
     const card = getRequiredElement<HTMLElement>('.subject-card');
     expect(card.classList.contains('completed')).toBe(true);
+    expect(card.textContent).toContain('Meta concluída!');
+    expect(card.querySelector('.subject-extra-badge')?.textContent).toBe('+25s extra');
+
     const cardBtn = card.querySelector<HTMLButtonElement>('.btn-study');
     expect(cardBtn?.disabled).toBe(true);
     expect(cardBtn?.textContent).toContain('Concluída');
+    cardBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+  });
 
+  it('locks focus button after resetting out of overtime on a completed subject', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 1,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Redação',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3540,
+            completedPomodoros: 1,
+            color: '#e11d48',
+          },
+        ],
+        theme: 'dark',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(70_000);
+    expect(getRequiredElement('#pomo-clock').textContent).toBe('+00:10');
+
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-reset').click();
     const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
     expect(toggleBtn.disabled).toBe(true);
     expect(toggleBtn.textContent).toBe('Concluída');
     expect(getRequiredElement('#pomo-status').textContent).toBe('Meta da matéria concluída');
-    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
-
-    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
-    expect(nextActionBtn.textContent).toBe('Fechar');
-    nextActionBtn.click();
-    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
   });
 
   it('re-enables completed subjects after resetting the week or increasing weekly hours', () => {

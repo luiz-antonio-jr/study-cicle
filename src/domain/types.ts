@@ -55,6 +55,7 @@ export interface CalculatedSubject {
   percentage: number;
   progressPercent: number;
   remainingSeconds: number;
+  extraSeconds: number;
   isCompleted: boolean;
   estimatedPomodoros: number;
 }

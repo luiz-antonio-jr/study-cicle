@@ -144,6 +144,7 @@ describe('calculateCycle', () => {
     expect(item?.allocatedSeconds).toBe(3600);
     expect(item?.progressPercent).toBe(100);
     expect(item?.remainingSeconds).toBe(0);
+    expect(item?.extraSeconds).toBe(1400);
     expect(item?.isCompleted).toBe(true);
     expect(item?.estimatedPomodoros).toBe(2);
     expect(item?.percentage).toBe(100);
@@ -161,7 +162,9 @@ describe('calculateCycle', () => {
     ]);
     expect(partial.completedSubjectsCount).toBe(1);
     expect(partial.items.find((item) => item.id === 'a')?.isCompleted).toBe(true);
+    expect(partial.items.find((item) => item.id === 'a')?.extraSeconds).toBe(0);
     expect(partial.items.find((item) => item.id === 'b')?.isCompleted).toBe(false);
+    expect(partial.items.find((item) => item.id === 'b')?.extraSeconds).toBe(0);
 
     const allDone = calculateCycle(2, [
       makeSubject({ id: 'a', name: 'A', difficulty: 'easy', weight: 1, studiedSeconds: 3600 }),
@@ -169,6 +172,8 @@ describe('calculateCycle', () => {
     ]);
     expect(allDone.completedSubjectsCount).toBe(2);
     expect(allDone.items.every((item) => item.isCompleted)).toBe(true);
+    expect(allDone.items.find((item) => item.id === 'a')?.extraSeconds).toBe(0);
+    expect(allDone.items.find((item) => item.id === 'b')?.extraSeconds).toBe(400);
   });
 });
 

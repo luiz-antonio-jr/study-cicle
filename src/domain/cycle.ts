@@ -189,6 +189,7 @@ export function calculateCycle(
     const progressPercent =
       allocatedSeconds > 0 ? Math.min(100, (studiedSeconds / allocatedSeconds) * 100) : 0;
     const remainingSeconds = Math.max(0, allocatedSeconds - studiedSeconds);
+    const extraSeconds = allocatedSeconds > 0 ? Math.max(0, studiedSeconds - allocatedSeconds) : 0;
     const isCompleted = isSubjectGoalCompleted(allocatedSeconds, remainingSeconds);
     const estimatedPomodoros =
       allocatedMinutes > 0 ? Math.max(1, Math.round(allocatedMinutes / focusMin)) : 0;
@@ -209,6 +210,7 @@ export function calculateCycle(
       percentage,
       progressPercent,
       remainingSeconds,
+      extraSeconds,
       isCompleted,
       estimatedPomodoros,
     };

@@ -79,7 +79,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.pomoSubjectDifficulty.textContent = item.difficultyLabel;
     el.pomoSubjectDifficulty.className = `difficulty-badge ${item.difficulty}`;
     el.pomoSubjectWeight.textContent = `Peso ${item.weight}`;
-    el.pomoSubjectProgress.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}`;
+    const extraSuffix =
+      item.extraSeconds > 0 ? ` (+${formatDurationSeconds(item.extraSeconds)} extra)` : '';
+    el.pomoSubjectProgress.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}${extraSuffix}`;
   }
 
   function creditFocusToActiveSubject(seconds: number, completedPomodoro: boolean): void {
@@ -206,9 +208,8 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       const durationLabel = formatDurationSeconds(info.creditedSeconds);
       if (isActiveSubjectCompleted()) {
         completedSubjectGoalInSession = true;
-        pomodoro?.stopOvertime();
-        el.pomoCompleteText.textContent = `Meta concluída! +${durationLabel} registrados em ${subjectName}.`;
-        el.btnPomoNextAction.textContent = 'Fechar';
+        el.pomoCompleteText.textContent = `Meta concluída! +${durationLabel} registrados em ${subjectName}. Contando tempo extra...`;
+        el.btnPomoNextAction.textContent = 'Concluir e fechar';
         if (pomodoro) {
           renderPomodoroState(pomodoro.getState());
         }
@@ -509,6 +510,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       'click',
       () => {
         if (completedSubjectGoalInSession) {
+          flushUnsavedOvertimeFocus();
           finalizeClose();
           return;
         }

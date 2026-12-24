@@ -155,7 +155,15 @@ export function renderDashboardStep(
     const remLabel = document.createElement('span');
     if (item.isCompleted) {
       remLabel.className = 'subject-progress-status';
-      remLabel.textContent = 'Meta concluída!';
+      const statusText = document.createElement('span');
+      statusText.textContent = 'Meta concluída!';
+      remLabel.appendChild(statusText);
+      if (item.extraSeconds > 0) {
+        const extraBadge = document.createElement('span');
+        extraBadge.className = 'subject-extra-badge';
+        extraBadge.textContent = `+${formatDurationSeconds(item.extraSeconds)} extra`;
+        remLabel.appendChild(extraBadge);
+      }
     } else {
       remLabel.textContent = `Faltam ${formatDurationSeconds(item.remainingSeconds)}`;
     }
