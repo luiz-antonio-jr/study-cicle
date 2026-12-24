@@ -212,6 +212,23 @@ export interface CycleCalculation {
   items: CalculatedSubject[];
 }
 
+export type ReorderDirection = 'up' | 'down';
+
+export interface MoveSubjectResult<T> {
+  readonly items: T[];
+  readonly moved: boolean;
+  readonly fromIndex: number;
+  readonly toIndex: number;
+}
+
+export type NextSubjectSuggestionReason =
+  'lowest-progress' | 'highest-remaining' | 'cycle-order' | 'only-pending';
+
+export interface NextSubjectSuggestion {
+  readonly subject: CalculatedSubject;
+  readonly reason: NextSubjectSuggestionReason;
+}
+
 export interface PomodoroSnapshot {
   mode: PomodoroMode;
   isRunning: boolean;

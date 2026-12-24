@@ -11,15 +11,19 @@ import {
   getDefaultCycleConfig,
   getDifficulty,
   getNextColor,
+  getNextSuggestedSubject,
+  getNextSuggestionReasonLabel,
   getWeightFactor,
   isDefaultCycleConfig,
   isSubjectGoalCompleted,
   isValidHexColor,
   MAX_MULTIPLIER,
+  moveSubjectByDirection,
   normalizeHexColor,
   parsePositiveMultiplier,
   parseWeeklyHoursInput,
   pickNextColor,
+  reorderSubjects,
   SUBJECT_COLOR_OPTIONS,
   SUBJECT_COLORS,
   sanitizeCycleConfig,
@@ -28,7 +32,7 @@ import {
   validateCycleConfigInput,
   WEIGHT_OPTIONS,
 } from './cycle';
-import type { CycleConfig, Subject } from './types';
+import type { CalculatedSubject, CycleConfig, Subject } from './types';
 
 function makeSubject(overrides: Partial<Subject> & Pick<Subject, 'id' | 'name'>): Subject {
   return {
@@ -434,5 +438,251 @@ describe('parseWeeklyHoursInput', () => {
       valid: false,
       message: 'Uma semana tem no máximo 168 horas.',
     });
+  });
+});
+
+function makeCalculatedSubject(
+  overrides: Partial<CalculatedSubject> & Pick<CalculatedSubject, 'id' | 'name'>,
+): CalculatedSubject {
+  return {
+    difficulty: 'medium',
+    difficultyLabel: 'Média',
+    difficultyFactor: 2,
+    weight: 1,
+    weightFactor: 1,
+    score: 2,
+    color: '#4f46e5',
+    studiedSeconds: 0,
+    completedPomodoros: 0,
+    allocatedMinutes: 60,
+    allocatedSeconds: 3600,
+    percentage: 50,
+    progressPercent: 0,
+    remainingSeconds: 3600,
+    extraSeconds: 0,
+    isCompleted: false,
+    estimatedPomodoros: 2,
+    checklist: [],
+    checklistSummary: { total: 0, completed: 0 },
+    ...overrides,
+  };
+}
+
+describe('reorderSubjects', () => {
+  it('moves items forward and backward without mutating the original array', () => {
+    const original = ['a', 'b', 'c', 'd'];
+    expect(reorderSubjects(original, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(reorderSubjects(original, 2, 0)).toEqual(['c', 'a', 'b', 'd']);
+    expect(original).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('returns a shallow copy unchanged for same, out-of-bounds, or non-integer indices', () => {
+    const original = ['a', 'b', 'c'];
+    const same = reorderSubjects(original, 1, 1);
+    expect(same).toEqual(original);
+    expect(same).not.toBe(original);
+
+    expect(reorderSubjects(original, -1, 1)).toEqual(original);
+    expect(reorderSubjects(original, 0, 3)).toEqual(original);
+    expect(reorderSubjects(original, 0.5, 1)).toEqual(original);
+    expect(reorderSubjects(original, Number.NaN, 1)).toEqual(original);
+  });
+});
+
+describe('moveSubjectByDirection', () => {
+  it('moves a subject up and down without mutating input', () => {
+    const subjects = [
+      makeSubject({ id: 's1', name: 'A' }),
+      makeSubject({ id: 's2', name: 'B' }),
+      makeSubject({ id: 's3', name: 'C' }),
+    ];
+
+    const movedUp = moveSubjectByDirection(subjects, 's2', 'up');
+    expect(movedUp.moved).toBe(true);
+    expect(movedUp.fromIndex).toBe(1);
+    expect(movedUp.toIndex).toBe(0);
+    expect(movedUp.items.map((item) => item.id)).toEqual(['s2', 's1', 's3']);
+    expect(subjects.map((item) => item.id)).toEqual(['s1', 's2', 's3']);
+
+    const movedDown = moveSubjectByDirection(subjects, 's2', 'down');
+    expect(movedDown.moved).toBe(true);
+    expect(movedDown.fromIndex).toBe(1);
+    expect(movedDown.toIndex).toBe(2);
+    expect(movedDown.items.map((item) => item.id)).toEqual(['s1', 's3', 's2']);
+  });
+
+  it('returns moved: false at boundaries, single-item lists, or unknown id', () => {
+    const subjects = [makeSubject({ id: 's1', name: 'A' }), makeSubject({ id: 's2', name: 'B' })];
+
+    expect(moveSubjectByDirection(subjects, 's1', 'up')).toEqual({
+      items: subjects,
+      moved: false,
+      fromIndex: 0,
+      toIndex: 0,
+    });
+    expect(moveSubjectByDirection(subjects, 's2', 'down')).toEqual({
+      items: subjects,
+      moved: false,
+      fromIndex: 1,
+      toIndex: 1,
+    });
+    expect(moveSubjectByDirection(subjects, 'missing', 'up')).toEqual({
+      items: subjects,
+      moved: false,
+      fromIndex: -1,
+      toIndex: -1,
+    });
+
+    const single = [makeSubject({ id: 'only', name: 'Only' })];
+    expect(moveSubjectByDirection(single, 'only', 'up').moved).toBe(false);
+    expect(moveSubjectByDirection(single, 'only', 'down').moved).toBe(false);
+  });
+});
+
+describe('getNextSuggestedSubject', () => {
+  it('returns null for empty list or when no pending allocated subjects remain', () => {
+    expect(getNextSuggestedSubject([])).toBeNull();
+    expect(
+      getNextSuggestedSubject([
+        makeCalculatedSubject({
+          id: 'done',
+          name: 'Done',
+          isCompleted: true,
+          progressPercent: 100,
+          remainingSeconds: 0,
+        }),
+        makeCalculatedSubject({
+          id: 'zero',
+          name: 'Zero',
+          allocatedMinutes: 0,
+          allocatedSeconds: 0,
+          remainingSeconds: 0,
+        }),
+      ]),
+    ).toBeNull();
+  });
+
+  it('returns only-pending when exactly one subject is eligible', () => {
+    const pending = makeCalculatedSubject({ id: 'p', name: 'Pending', remainingSeconds: 1800 });
+    expect(getNextSuggestedSubject([pending])).toEqual({
+      subject: pending,
+      reason: 'only-pending',
+    });
+
+    const done = makeCalculatedSubject({
+      id: 'd',
+      name: 'Done',
+      isCompleted: true,
+      progressPercent: 100,
+      remainingSeconds: 0,
+    });
+    expect(getNextSuggestedSubject([done, pending])).toEqual({
+      subject: pending,
+      reason: 'only-pending',
+    });
+  });
+
+  it('prefers lowest progressPercent even when another subject has larger remainingSeconds', () => {
+    const lowProgress = makeCalculatedSubject({
+      id: 'low',
+      name: 'Low',
+      allocatedSeconds: 3600,
+      studiedSeconds: 360,
+      progressPercent: 10,
+      remainingSeconds: 3240,
+    });
+    const highRemaining = makeCalculatedSubject({
+      id: 'high-rem',
+      name: 'High Rem',
+      allocatedSeconds: 14400,
+      studiedSeconds: 3600,
+      progressPercent: 25,
+      remainingSeconds: 10800,
+    });
+
+    expect(getNextSuggestedSubject([highRemaining, lowProgress])).toEqual({
+      subject: lowProgress,
+      reason: 'lowest-progress',
+    });
+  });
+
+  it('breaks progressPercent ties (including <= 1e-6 float diff) by largest remainingSeconds', () => {
+    const smaller = makeCalculatedSubject({
+      id: 'small',
+      name: 'Small',
+      allocatedSeconds: 3600,
+      progressPercent: 25,
+      remainingSeconds: 2700,
+    });
+    const larger = makeCalculatedSubject({
+      id: 'large',
+      name: 'Large',
+      allocatedSeconds: 7200,
+      progressPercent: 25 + 5e-7,
+      remainingSeconds: 5400,
+    });
+
+    expect(getNextSuggestedSubject([smaller, larger])).toEqual({
+      subject: larger,
+      reason: 'highest-remaining',
+    });
+  });
+
+  it('breaks progress and remaining ties by cycle order and reacts to reordering', () => {
+    const first = makeCalculatedSubject({
+      id: 's1',
+      name: 'First',
+      progressPercent: 0,
+      remainingSeconds: 3600,
+    });
+    const second = makeCalculatedSubject({
+      id: 's2',
+      name: 'Second',
+      progressPercent: 0,
+      remainingSeconds: 3600,
+    });
+
+    expect(getNextSuggestedSubject([first, second])).toEqual({
+      subject: first,
+      reason: 'cycle-order',
+    });
+    expect(getNextSuggestedSubject([second, first])).toEqual({
+      subject: second,
+      reason: 'cycle-order',
+    });
+  });
+
+  it('ignores completed subjects even when they appear first', () => {
+    const done = makeCalculatedSubject({
+      id: 'done',
+      name: 'Done',
+      isCompleted: true,
+      progressPercent: 100,
+      remainingSeconds: 0,
+    });
+    const pendingA = makeCalculatedSubject({
+      id: 'a',
+      name: 'A',
+      progressPercent: 50,
+      remainingSeconds: 1800,
+    });
+    const pendingB = makeCalculatedSubject({
+      id: 'b',
+      name: 'B',
+      progressPercent: 20,
+      remainingSeconds: 2400,
+    });
+
+    expect(getNextSuggestedSubject([done, pendingA, pendingB])).toEqual({
+      subject: pendingB,
+      reason: 'lowest-progress',
+    });
+  });
+
+  it('returns Brazilian Portuguese labels for every suggestion reason', () => {
+    expect(getNextSuggestionReasonLabel('lowest-progress')).toBe('Menor progresso no ciclo');
+    expect(getNextSuggestionReasonLabel('highest-remaining')).toBe('Maior saldo pendente');
+    expect(getNextSuggestionReasonLabel('cycle-order')).toBe('Próxima na ordem do ciclo');
+    expect(getNextSuggestionReasonLabel('only-pending')).toBe('Única matéria pendente');
   });
 });

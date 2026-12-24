@@ -1623,11 +1623,8 @@ describe('app integration flows', () => {
     );
     expect(addWeightLabels).toEqual(['1', '2', '4', '6', '8']);
 
-    // Go to Dashboard and confirm summary, badges, and Pomodoro badge reflect custom config
+    // Go to Dashboard and confirm badges and Pomodoro badge reflect custom config
     getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
-    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
-      'Fácil ×1 • Média ×2,5 • Difícil ×5 | Pesos: 1, 2, 4, 6, 8',
-    );
     const weightBadges = [...document.querySelectorAll('.subject-card .weight-badge')].map(
       (n) => n.textContent,
     );
@@ -1643,9 +1640,12 @@ describe('app integration flows', () => {
     app = createApp({
       alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
     });
-    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
-      'Fácil ×1 • Média ×2,5 • Difícil ×5 | Pesos: 1, 2, 4, 6, 8',
-    );
+    expect(
+      [...document.querySelectorAll('.subject-card .weight-badge')].map((n) => n.textContent),
+    ).toEqual(['Peso 1', 'Peso 2', 'Peso 4']);
+    expect(
+      [...document.querySelectorAll('.subject-card .subject-card-hours')].map((n) => n.textContent),
+    ).toEqual(['23min', '1h 55min', '7h 42min']);
 
     // Open modal from Dashboard and restore defaults
     getRequiredElement<HTMLButtonElement>('#btn-dashboard-cycle-config').click();
@@ -1659,9 +1659,9 @@ describe('app integration flows', () => {
     expect(getRequiredElement<HTMLElement>('#cycle-config-status').textContent).toBe(
       'Valores padrão restaurados.',
     );
-    expect(getRequiredElement('#distribution-weights-summary').textContent).toBe(
-      'Fácil ×1 • Média ×2 • Difícil ×3 | Pesos: 1, 2, 3, 4, 5',
-    );
+    expect(
+      [...document.querySelectorAll('.subject-card .weight-badge')].map((n) => n.textContent),
+    ).toEqual(['Peso 1', 'Peso 2', 'Peso 3']);
 
     // Close modal via Escape
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -1805,5 +1805,391 @@ describe('app integration flows', () => {
       getRequiredElement<HTMLElement>('#evo-recent-sessions .evo-session-item .subject-dot').style
         .backgroundColor,
     ).toBe('#db2777');
+  });
+
+  it('reorders subjects in step 2 with buttons, Alt+Arrows, focus management, persistence, and live announcements', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 6,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Português',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 's2',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+          {
+            id: 's3',
+            name: 'Direito',
+            difficulty: 'hard',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#d97706',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const getOrder = () =>
+      [...document.querySelectorAll('.setup-subject-row .setup-subject-name')].map(
+        (el) => el.textContent,
+      );
+
+    expect(getOrder()).toEqual(['Português', 'Matemática', 'Direito']);
+    expect(
+      getRequiredElement<HTMLButtonElement>(
+        '.setup-subject-row[data-subject-id="s1"] [data-reorder-direction="up"]',
+      ).disabled,
+    ).toBe(true);
+    expect(
+      getRequiredElement<HTMLButtonElement>(
+        '.setup-subject-row[data-subject-id="s3"] [data-reorder-direction="down"]',
+      ).disabled,
+    ).toBe(true);
+
+    // Move Matemática up to position 1 -> Up becomes disabled, focus shifts to Down on s2
+    getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="up"]',
+    ).click();
+
+    expect(getOrder()).toEqual(['Matemática', 'Português', 'Direito']);
+    expect(getRequiredElement('#reorder-status').textContent).toBe(
+      'Matemática movida para a posição 1 de 3.',
+    );
+
+    const s2DownBtn = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+    );
+    expect(document.activeElement).toBe(s2DownBtn);
+
+    // Verify order persists across reload
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+    expect(getOrder()).toEqual(['Matemática', 'Português', 'Direito']);
+
+    // Use Alt+ArrowDown on s2 button to move back to index 1
+    const reloadedS2Down = getRequiredElement<HTMLButtonElement>(
+      '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+    );
+    reloadedS2Down.focus();
+    reloadedS2Down.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+
+    expect(getOrder()).toEqual(['Português', 'Matemática', 'Direito']);
+    expect(getRequiredElement('#reorder-status').textContent).toBe(
+      'Matemática movida para a posição 2 de 3.',
+    );
+    expect(document.activeElement).toBe(
+      getRequiredElement<HTMLButtonElement>(
+        '.setup-subject-row[data-subject-id="s2"] [data-reorder-direction="down"]',
+      ),
+    );
+
+    // Alt+ArrowUp inside text input must NOT reorder subjects
+    const nameInput = getRequiredElement<HTMLInputElement>('#subject-name-input');
+    nameInput.focus();
+    nameInput.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    expect(getOrder()).toEqual(['Português', 'Matemática', 'Direito']);
+  });
+
+  it('reorders subjects on dashboard and syncs distribution legend, localStorage, and live region', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 6,
+        subjects: [
+          {
+            id: 's1',
+            name: 'História',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 's2',
+            name: 'Geografia',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const getCardOrder = () =>
+      [...document.querySelectorAll('.subject-card .subject-card-name')].map(
+        (el) => el.textContent,
+      );
+    const getLegendOrder = () =>
+      [...document.querySelectorAll('.distribution-legend .legend-item span:last-child')].map(
+        (el) => el.textContent,
+      );
+
+    expect(getCardOrder()).toEqual(['História', 'Geografia']);
+    expect(getLegendOrder()).toEqual(['História (50%)', 'Geografia (50%)']);
+
+    // Move História down via button click
+    getRequiredElement<HTMLButtonElement>(
+      '.subject-card[data-subject-id="s1"] [data-reorder-direction="down"]',
+    ).click();
+
+    expect(getCardOrder()).toEqual(['Geografia', 'História']);
+    expect(getLegendOrder()).toEqual(['Geografia (50%)', 'História (50%)']);
+    expect(getRequiredElement('#reorder-status').textContent).toBe(
+      'História movida para a posição 2 de 2.',
+    );
+    expect(document.activeElement).toBe(
+      getRequiredElement<HTMLButtonElement>(
+        '.subject-card[data-subject-id="s1"] [data-reorder-direction="up"]',
+      ),
+    );
+
+    // Move História back up via Alt+ArrowUp
+    getRequiredElement<HTMLButtonElement>(
+      '.subject-card[data-subject-id="s1"] [data-reorder-direction="up"]',
+    ).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
+
+    expect(getCardOrder()).toEqual(['História', 'Geografia']);
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      subjects: Array<{ id: string }>;
+    };
+    expect(persisted.subjects.map((subject) => subject.id)).toEqual(['s1', 's2']);
+  });
+
+  it('highlights next suggested subject, opens Pomodoro via quick Estudar button, updates on progress/reorder, and hides when all complete', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 8,
+        subjects: [
+          {
+            id: 'a',
+            name: 'Português',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 'b',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+          {
+            id: 'c',
+            name: 'Ética',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#d97706',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const callout = getRequiredElement<HTMLElement>('#next-subject-callout');
+    const quickStudyBtn = getRequiredElement<HTMLButtonElement>('#btn-next-subject-study');
+
+    // A=2h (0%), B=4h (0%), C=2h (50%) -> B wins by largest remainingSeconds
+    expect(callout.classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#next-subject-name').textContent).toBe('Matemática');
+    expect(getRequiredElement('#next-subject-meta').textContent).toContain('Maior saldo pendente');
+    expect(document.querySelectorAll('.subject-card.is-suggested')).toHaveLength(1);
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card[data-subject-id="b"]').getAttribute(
+        'data-suggested',
+      ),
+    ).toBe('true');
+    expect(
+      document.querySelector('.subject-card[data-subject-id="b"] .suggested-badge')?.textContent,
+    ).toBe('Próxima sugerida');
+
+    // Quick Estudar button opens Pomodoro for suggested subject B
+    quickStudyBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#pomo-subject-name').textContent).toBe('Matemática');
+
+    // Log 30s on B so B > 0% while A is still 0% -> suggestion switches to A (lowest-progress)
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(30_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+
+    expect(getRequiredElement('#next-subject-name').textContent).toBe('Português');
+    expect(getRequiredElement('#next-subject-meta').textContent).toContain(
+      'Menor progresso no ciclo',
+    );
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card[data-subject-id="a"]').classList.contains(
+        'is-suggested',
+      ),
+    ).toBe(true);
+    expect(
+      getRequiredElement<HTMLElement>('.subject-card[data-subject-id="b"]').classList.contains(
+        'is-suggested',
+      ),
+    ).toBe(false);
+
+    // Tied subjects reorder -> suggestion follows new cycle order
+    app.destroy();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 4,
+        subjects: [
+          {
+            id: 't1',
+            name: 'Alfa',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+            checklist: [],
+          },
+          {
+            id: 't2',
+            name: 'Beta',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+
+    expect(getRequiredElement('#next-subject-name').textContent).toBe('Alfa');
+    expect(getRequiredElement('#next-subject-meta').textContent).toContain(
+      'Próxima na ordem do ciclo',
+    );
+
+    getRequiredElement<HTMLButtonElement>(
+      '.subject-card[data-subject-id="t2"] [data-reorder-direction="up"]',
+    ).click();
+    expect(getRequiredElement('#next-subject-name').textContent).toBe('Beta');
+
+    // All completed -> callout hidden and no card highlighted
+    app.destroy();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 'done1',
+            name: 'Concluída',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 7200,
+            completedPomodoros: 4,
+            color: '#4f46e5',
+            checklist: [],
+          },
+        ],
+        studySessions: [],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({ alarmService });
+
+    expect(getRequiredElement('#next-subject-callout').classList.contains('hidden')).toBe(true);
+    expect(document.querySelectorAll('.subject-card.is-suggested')).toHaveLength(0);
   });
 });

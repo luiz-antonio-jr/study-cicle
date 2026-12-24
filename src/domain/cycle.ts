@@ -10,6 +10,10 @@ import type {
   DifficultyKey,
   DifficultyMultipliers,
   HoursValidationResult,
+  MoveSubjectResult,
+  NextSubjectSuggestion,
+  NextSubjectSuggestionReason,
+  ReorderDirection,
   Subject,
   SubjectColorOption,
   WeightValues,
@@ -451,4 +455,128 @@ export function parseWeeklyHoursInput(rawValue: string): HoursValidationResult {
     valid: true,
     value: roundedHalf === value ? value : Math.round(value * 100) / 100,
   };
+}
+
+export function reorderSubjects<T>(items: readonly T[], fromIndex: number, toIndex: number): T[] {
+  if (
+    !Number.isInteger(fromIndex) ||
+    !Number.isInteger(toIndex) ||
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= items.length ||
+    toIndex >= items.length ||
+    fromIndex === toIndex
+  ) {
+    return [...items];
+  }
+
+  const copy = [...items];
+  const [moved] = copy.splice(fromIndex, 1);
+  if (moved === undefined) {
+    return [...items];
+  }
+  copy.splice(toIndex, 0, moved);
+  return copy;
+}
+
+export function moveSubjectByDirection<T extends { id: string }>(
+  subjects: readonly T[],
+  subjectId: string,
+  direction: ReorderDirection,
+): MoveSubjectResult<T> {
+  const fromIndex = subjects.findIndex((subject) => subject.id === subjectId);
+  if (fromIndex === -1) {
+    return {
+      items: [...subjects],
+      moved: false,
+      fromIndex: -1,
+      toIndex: -1,
+    };
+  }
+
+  const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+  if (toIndex < 0 || toIndex >= subjects.length) {
+    return {
+      items: [...subjects],
+      moved: false,
+      fromIndex,
+      toIndex: fromIndex,
+    };
+  }
+
+  return {
+    items: reorderSubjects(subjects, fromIndex, toIndex),
+    moved: true,
+    fromIndex,
+    toIndex,
+  };
+}
+
+const PROGRESS_EPSILON = 1e-6;
+
+export function getNextSuggestedSubject(
+  items: readonly CalculatedSubject[],
+): NextSubjectSuggestion | null {
+  const eligible = items
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => !item.isCompleted && item.remainingSeconds > 0);
+
+  if (eligible.length === 0) {
+    return null;
+  }
+
+  const firstEligible = eligible[0];
+  if (eligible.length === 1 && firstEligible) {
+    return {
+      subject: firstEligible.item,
+      reason: 'only-pending',
+    };
+  }
+
+  const sorted = [...eligible].sort((a, b) => {
+    if (Math.abs(a.item.progressPercent - b.item.progressPercent) > PROGRESS_EPSILON) {
+      return a.item.progressPercent - b.item.progressPercent;
+    }
+    if (b.item.remainingSeconds !== a.item.remainingSeconds) {
+      return b.item.remainingSeconds - a.item.remainingSeconds;
+    }
+    return a.index - b.index;
+  });
+
+  const winner = sorted[0];
+  const runnerUp = sorted[1];
+  if (!winner) {
+    return null;
+  }
+  if (!runnerUp) {
+    return {
+      subject: winner.item,
+      reason: 'only-pending',
+    };
+  }
+
+  let reason: NextSubjectSuggestionReason = 'cycle-order';
+  if (runnerUp.item.progressPercent - winner.item.progressPercent > PROGRESS_EPSILON) {
+    reason = 'lowest-progress';
+  } else if (winner.item.remainingSeconds > runnerUp.item.remainingSeconds) {
+    reason = 'highest-remaining';
+  }
+
+  return {
+    subject: winner.item,
+    reason,
+  };
+}
+
+export function getNextSuggestionReasonLabel(reason: NextSubjectSuggestionReason): string {
+  switch (reason) {
+    case 'lowest-progress':
+      return 'Menor progresso no ciclo';
+    case 'highest-remaining':
+      return 'Maior saldo pendente';
+    case 'cycle-order':
+      return 'Próxima na ordem do ciclo';
+    case 'only-pending':
+      return 'Única matéria pendente';
+  }
 }
