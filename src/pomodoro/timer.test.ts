@@ -39,6 +39,7 @@ describe('createPomodoro', () => {
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: true,
+        notificationsEnabled: true,
       },
     });
   });
@@ -235,6 +236,7 @@ describe('createPomodoro', () => {
       shortBreakMin: 1,
       longBreakMin: 90,
       soundEnabled: false,
+      notificationsEnabled: true,
     });
     expect(timer.getState().remainingSeconds).toBe(120 * 60);
 

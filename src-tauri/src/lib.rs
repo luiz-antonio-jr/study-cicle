@@ -1,3 +1,5 @@
+mod notifications;
+
 use std::sync::OnceLock;
 
 static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
@@ -133,10 +135,15 @@ fn play_alarm() -> bool {
     play_native_alarm()
 }
 
+#[tauri::command]
+fn send_notification(title: String, body: String) -> bool {
+    notifications::send_native_notification(&title, &body)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![play_alarm])
+        .invoke_handler(tauri::generate_handler![play_alarm, send_notification])
         .run(tauri::generate_context!())
         .expect("error while running Ciclo de Estudos");
 }

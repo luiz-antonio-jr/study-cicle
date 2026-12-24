@@ -53,6 +53,7 @@ export interface PomodoroConfig {
   shortBreakMin: number;
   longBreakMin: number;
   soundEnabled: boolean;
+  notificationsEnabled: boolean;
 }
 
 export interface ChecklistItem {
@@ -264,8 +265,24 @@ export interface TauriCore {
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 
+export interface TauriEvent<T = unknown> {
+  event: string;
+  id: number;
+  payload: T;
+}
+
+export type TauriUnlistenFn = () => void;
+
+export interface TauriEventApi {
+  listen<T = unknown>(
+    event: string,
+    handler: (event: TauriEvent<T>) => void,
+  ): Promise<TauriUnlistenFn>;
+}
+
 export interface TauriGlobal {
   core?: TauriCore;
+  event?: TauriEventApi;
 }
 
 declare global {

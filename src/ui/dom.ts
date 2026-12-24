@@ -112,6 +112,8 @@ export interface AppElements {
   cfgFocusMin: HTMLInputElement;
   cfgShortMin: HTMLInputElement;
   cfgLongMin: HTMLInputElement;
+  cfgPomoNotifications: HTMLInputElement;
+  pomoNotificationsStatus: HTMLElement;
   btnTestPomoSound: HTMLButtonElement;
   btnSavePomoConfig: HTMLButtonElement;
   btnPomoClose: HTMLButtonElement;
@@ -289,6 +291,8 @@ export function queryAppElements(root: Document = document): AppElements {
     cfgFocusMin: getById<HTMLInputElement>(root, 'cfg-focus-min'),
     cfgShortMin: getById<HTMLInputElement>(root, 'cfg-short-min'),
     cfgLongMin: getById<HTMLInputElement>(root, 'cfg-long-min'),
+    cfgPomoNotifications: getById<HTMLInputElement>(root, 'cfg-pomo-notifications'),
+    pomoNotificationsStatus: getById<HTMLElement>(root, 'pomo-notifications-status'),
     btnTestPomoSound: getById<HTMLButtonElement>(root, 'btn-test-pomo-sound'),
     btnSavePomoConfig: getById<HTMLButtonElement>(root, 'btn-save-pomo-config'),
     btnPomoClose: getById<HTMLButtonElement>(root, 'btn-pomo-close'),

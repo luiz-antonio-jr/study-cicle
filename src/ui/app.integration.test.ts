@@ -265,6 +265,7 @@ describe('app integration flows', () => {
         shortBreakMin: number;
         longBreakMin: number;
         soundEnabled: boolean;
+        notificationsEnabled: boolean;
       };
     };
     expect(persisted.pomodoroConfig).toEqual({
@@ -272,6 +273,7 @@ describe('app integration flows', () => {
       shortBreakMin: 10,
       longBreakMin: 20,
       soundEnabled: false,
+      notificationsEnabled: true,
     });
 
     // Close modal cleanly with no unsaved seconds
@@ -2191,5 +2193,88 @@ describe('app integration flows', () => {
 
     expect(getRequiredElement('#next-subject-callout').classList.contains('hidden')).toBe(true);
     expect(document.querySelectorAll('.subject-card.is-suggested')).toHaveLength(0);
+  });
+
+  it('triggers Pomodoro notifications on completion and persists notification toggle', async () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    const notificationService = {
+      isDesktopRuntime: vi.fn(() => false),
+      getPermissionStatus: vi.fn(() => 'default' as const),
+      requestPermission: vi.fn(async () => 'granted' as const),
+      notify: vi.fn(async () => true),
+      notifyPomodoroComplete: vi.fn(async () => true),
+    };
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 5,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Física',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#4f46e5',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+          notificationsEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService, notificationService });
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+
+    // Starting with default permission requests permission under user gesture
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    expect(notificationService.requestPermission).toHaveBeenCalledTimes(1);
+
+    // Completing focus block dispatches notification
+    vi.advanceTimersByTime(60_000);
+    expect(notificationService.notifyPomodoroComplete).toHaveBeenCalledWith(
+      {
+        mode: 'focus',
+        subjectName: 'Física',
+        creditedSeconds: 60,
+        suggestedNextMode: 'shortBreak',
+        subjectGoalCompleted: false,
+      },
+      true,
+    );
+
+    // Toggling checkbox off persists notificationsEnabled: false
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-settings').click();
+    const checkbox = getRequiredElement<HTMLInputElement>('#cfg-pomo-notifications');
+    expect(checkbox.checked).toBe(true);
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      pomodoroConfig: { notificationsEnabled: boolean };
+    };
+    expect(persisted.pomodoroConfig.notificationsEnabled).toBe(false);
+
+    // Switching to shortBreak and completing sends enabled = false
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action').click();
+    vi.advanceTimersByTime(60_000);
+    expect(notificationService.notifyPomodoroComplete).toHaveBeenLastCalledWith(
+      {
+        mode: 'shortBreak',
+        subjectName: 'Física',
+        creditedSeconds: 0,
+        suggestedNextMode: 'focus',
+      },
+      false,
+    );
   });
 });

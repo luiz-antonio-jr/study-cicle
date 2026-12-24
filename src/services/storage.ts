@@ -56,6 +56,7 @@ export function getDefaultState(): AppState {
       shortBreakMin: 5,
       longBreakMin: 15,
       soundEnabled: true,
+      notificationsEnabled: true,
     },
     cycleConfig: getDefaultCycleConfig(),
   };
@@ -105,6 +106,10 @@ export function sanitizeConfig(raw: unknown): PomodoroConfig {
     longBreakMin: Math.round(clampNumber(record.longBreakMin, 1, 90, defaults.longBreakMin)),
     soundEnabled:
       typeof record.soundEnabled === 'boolean' ? record.soundEnabled : defaults.soundEnabled,
+    notificationsEnabled:
+      typeof record.notificationsEnabled === 'boolean'
+        ? record.notificationsEnabled
+        : defaults.notificationsEnabled,
   };
 }
 

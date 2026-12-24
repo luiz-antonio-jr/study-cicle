@@ -32,6 +32,7 @@ import type {
   StepName,
 } from '../domain/types';
 import type { AlarmService } from '../services/alarm';
+import type { NotificationService } from '../services/notifications';
 import { loadState, saveState } from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
 import {
@@ -56,6 +57,7 @@ import { bindSubjectsStepEvents, renderSubjectsStep, showSubjectError } from './
 export interface CreateAppOptions {
   root?: Document;
   alarmService?: AlarmService;
+  notificationService?: NotificationService;
 }
 
 export interface AppController {
@@ -255,6 +257,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     getState: () => state,
     persist,
     alarmService: options.alarmService,
+    notificationService: options.notificationService,
     onSubjectProgressChanged: () => {
       if (state.step === 'dashboard') {
         renderDashboard();
