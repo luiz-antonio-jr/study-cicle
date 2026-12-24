@@ -134,12 +134,17 @@
                 Defina <strong>dificuldade</strong> (seu domínio) e <strong>peso</strong> (importância na prova) separadamente. O ciclo combina os dois: <code>Dificuldade × Peso</code>.
               </p>
             </div>
-            <div class="weekly-badge">
-              <span class="weekly-badge-label">Meta semanal</span>
-              <div class="weekly-badge-value-row">
-                <strong id="setup-hours-display">20h 00min</strong>
-                <button type="button" class="link-btn" id="btn-change-hours">Alterar horas</button>
+            <div class="setup-top-actions">
+              <div class="weekly-badge">
+                <span class="weekly-badge-label">Meta semanal</span>
+                <div class="weekly-badge-value-row">
+                  <strong id="setup-hours-display">20h 00min</strong>
+                  <button type="button" class="link-btn" id="btn-change-hours">Alterar horas</button>
+                </div>
               </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-cycle-config">
+                Personalizar pesos
+              </button>
             </div>
           </div>
 
@@ -174,6 +179,11 @@
                 <button type="button" class="weight-btn" data-weight="4" role="radio" aria-checked="false">4</button>
                 <button type="button" class="weight-btn" data-weight="5" role="radio" aria-checked="false">5</button>
               </div>
+            </div>
+
+            <div class="form-field color-field">
+              <span class="field-label" id="color-group-label">Cor da matéria</span>
+              <div class="color-swatch-grid" role="radiogroup" aria-labelledby="color-group-label" id="add-color-control"></div>
             </div>
 
             <button type="submit" class="btn btn-primary add-subject-btn" id="btn-add-subject">
@@ -272,7 +282,10 @@
         <div class="card distribution-card">
           <div class="distribution-header">
             <h3>Distribuição do ciclo</h3>
-            <span class="distribution-weights">Proporcional à dificuldade e ao peso (1–5)</span>
+            <div class="distribution-header-meta">
+              <span class="distribution-weights" id="distribution-weights-summary">Fácil ×1 • Média ×2 • Difícil ×3 | Pesos: 1, 2, 3, 4, 5</span>
+              <button type="button" class="link-btn" id="btn-dashboard-cycle-config">Personalizar pesos</button>
+            </div>
           </div>
           <div class="distribution-bar" id="distribution-bar" role="img" aria-label="Distribuição proporcional do tempo entre as matérias"></div>
           <div class="distribution-legend" id="distribution-legend"></div>
@@ -542,6 +555,84 @@
       <div class="pomo-checklist-slot" id="pomo-checklist-container"></div>
 
       <p class="pomo-note">Apenas o tempo em <strong>Foco</strong> conta nas horas líquidas.</p>
+    </div>
+  </div>
+
+  <!-- CYCLE CONFIG MODAL -->
+  <div class="modal-backdrop hidden" id="cycle-config-modal" role="dialog" aria-modal="true" aria-labelledby="cycle-config-title">
+    <div class="cycle-config-dialog">
+      <div class="cycle-config-header">
+        <div>
+          <h2 id="cycle-config-title" class="cycle-config-title">Multiplicadores e pesos do ciclo</h2>
+          <p class="cycle-config-subtitle">
+            Personalize os valores usados na fórmula <code>Índice = Dificuldade × Peso</code>.
+          </p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-cycle-config" aria-label="Fechar configuração de pesos" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="cycle-config-form" class="cycle-config-form" novalidate>
+        <fieldset class="cycle-config-fieldset">
+          <legend class="cycle-config-legend">Multiplicadores de dificuldade</legend>
+          <div class="cycle-config-diff-grid">
+            <div class="cycle-config-field">
+              <label for="cfg-diff-easy" class="field-label">Fácil</label>
+              <input type="text" id="cfg-diff-easy" name="diffEasy" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-diff-medium" class="field-label">Média</label>
+              <input type="text" id="cfg-diff-medium" name="diffMedium" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-diff-hard" class="field-label">Difícil</label>
+              <input type="text" id="cfg-diff-hard" name="diffHard" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="cycle-config-fieldset">
+          <legend class="cycle-config-legend">Valores dos pesos</legend>
+          <div class="cycle-config-weight-grid">
+            <div class="cycle-config-field">
+              <label for="cfg-weight-1" class="field-label">Peso 1</label>
+              <input type="text" id="cfg-weight-1" name="weight1" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-weight-2" class="field-label">Peso 2</label>
+              <input type="text" id="cfg-weight-2" name="weight2" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-weight-3" class="field-label">Peso 3</label>
+              <input type="text" id="cfg-weight-3" name="weight3" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-weight-4" class="field-label">Peso 4</label>
+              <input type="text" id="cfg-weight-4" name="weight4" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+            <div class="cycle-config-field">
+              <label for="cfg-weight-5" class="field-label">Peso 5</label>
+              <input type="text" id="cfg-weight-5" name="weight5" class="text-input cycle-config-input" inputmode="decimal" autocomplete="off" aria-describedby="cycle-config-error">
+            </div>
+          </div>
+        </fieldset>
+
+        <p class="helper-text">Informe números positivos (ex.: 1, 2,5 ou 4), até 100.</p>
+        <p class="error-text hidden" id="cycle-config-error" role="alert"></p>
+        <p class="status-text hidden" id="cycle-config-status" role="status" aria-live="polite"></p>
+
+        <div class="cycle-config-footer">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-cycle-config">Restaurar padrão</button>
+          <div class="cycle-config-footer-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-cycle-config">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-apply-cycle-config">Aplicar</button>
+          </div>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -4,7 +4,14 @@ import {
   toggleChecklistItem,
   updateChecklistItemText,
 } from '../domain/checklist';
-import { DEFAULT_WEIGHT, isDifficultyKey, pickNextColor, sanitizeWeight } from '../domain/cycle';
+import {
+  DEFAULT_WEIGHT,
+  getDefaultCycleConfig,
+  isDifficultyKey,
+  normalizeHexColor,
+  pickNextColor,
+  sanitizeWeight,
+} from '../domain/cycle';
 import {
   addDaysToDateKey,
   createStudySession,
@@ -30,6 +37,7 @@ import {
   getNextFocusAfterRemoval,
   restoreChecklistFocus,
 } from './checklist';
+import { createCycleConfigModalController } from './cycle-config-modal';
 import { bindDashboardStepEvents, renderDashboardStep } from './dashboard-step';
 import { queryAppElements } from './dom';
 import {
@@ -63,6 +71,8 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   const state: AppState = loadState();
   let selectedAddDifficulty: DifficultyKey = 'medium';
   let selectedAddWeight = DEFAULT_WEIGHT;
+  let selectedAddColor = pickNextColor(state.subjects);
+  let openColorPickerSubjectId: string | null = null;
   const openDashboardChecklists = new Set<string>();
   let editingDashboardChecklistItem: { subjectId: string; itemId: string } | null = null;
   const initialToday = new Date();
@@ -272,10 +282,65 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     },
   });
 
+  const cycleConfigModal = createCycleConfigModalController({
+    elements: el,
+    getConfig: () => state.cycleConfig,
+    onApply: (config) => {
+      state.cycleConfig = config;
+      persist();
+      render();
+    },
+    onResetDefaults: () => {
+      state.cycleConfig = getDefaultCycleConfig();
+      persist();
+      render();
+    },
+  });
+
+  function toggleSubjectColorPicker(subjectId: string): void {
+    openColorPickerSubjectId = openColorPickerSubjectId === subjectId ? null : subjectId;
+    if (state.step === 'subjects') {
+      renderSubjects();
+    } else if (state.step === 'dashboard') {
+      renderDashboard();
+    }
+  }
+
+  function updateSubjectColor(subjectId: string, color: string): void {
+    const subject = findSubjectById(subjectId);
+    if (!subject) {
+      return;
+    }
+    const nextColor = normalizeHexColor(color, subject.color);
+    subject.color = nextColor;
+    for (const session of state.studySessions) {
+      if (session.subjectId === subjectId) {
+        session.subjectColor = nextColor;
+      }
+    }
+    openColorPickerSubjectId = null;
+    persist();
+    if (state.step === 'subjects') {
+      renderSubjects();
+    } else if (state.step === 'dashboard') {
+      renderDashboard();
+    } else if (state.step === 'evolution') {
+      renderEvolution();
+    }
+  }
+
   function renderSubjects(): void {
     renderSubjectsStep(el, state, {
+      selectedAddColor,
+      openColorPickerSubjectId,
+      onSelectAddColor: (color) => {
+        selectedAddColor = normalizeHexColor(color, selectedAddColor);
+        renderSubjects();
+      },
       onUpdateDifficulty: updateSubjectDifficulty,
       onUpdateWeight: updateSubjectWeight,
+      onToggleColorPicker: toggleSubjectColorPicker,
+      onUpdateColor: updateSubjectColor,
       onRemoveSubject: removeSubject,
     });
   }
@@ -283,6 +348,9 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   function renderDashboard(focusTarget?: ChecklistFocusTarget): void {
     renderDashboardStep(el, state, {
       onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
+      openColorPickerSubjectId,
+      onToggleColorPicker: toggleSubjectColorPicker,
+      onUpdateColor: updateSubjectColor,
       openChecklists: openDashboardChecklists,
       editingItem: editingDashboardChecklistItem,
       onToggleChecklistOpen: (subjectId, open) => {
@@ -402,6 +470,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       resolvedStep = 'subjects';
     }
     state.step = resolvedStep;
+    openColorPickerSubjectId = null;
     el.resetConfirmBar.classList.add('hidden');
     el.clearHistoryConfirmBar.classList.add('hidden');
     if (resolvedStep === 'evolution') {
@@ -417,7 +486,12 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     render();
   }
 
-  function addSubject(name: string, difficulty: DifficultyKey, weight: number): void {
+  function addSubject(
+    name: string,
+    difficulty: DifficultyKey,
+    weight: number,
+    color: string,
+  ): void {
     const trimmed = name.trim();
     if (!trimmed) {
       showSubjectError(el, 'Digite o nome da matéria antes de adicionar.');
@@ -442,9 +516,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       weight: sanitizeWeight(weight),
       studiedSeconds: 0,
       completedPomodoros: 0,
-      color: pickNextColor(state.subjects),
+      color: normalizeHexColor(color, pickNextColor(state.subjects)),
       checklist: [],
     });
+    selectedAddColor = pickNextColor(state.subjects);
     persist();
     el.subjectNameInput.value = '';
     el.subjectNameInput.focus();
@@ -478,6 +553,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     if (editingDashboardChecklistItem?.subjectId === subjectId) {
       editingDashboardChecklistItem = null;
     }
+    if (openColorPickerSubjectId === subjectId) {
+      openColorPickerSubjectId = null;
+    }
+    selectedAddColor = pickNextColor(state.subjects);
     persist();
     renderSubjects();
     renderHeader();
@@ -524,7 +603,11 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   bindSubjectsStepEvents(
     el,
     signal,
-    () => ({ difficulty: selectedAddDifficulty, weight: selectedAddWeight }),
+    () => ({
+      difficulty: selectedAddDifficulty,
+      weight: selectedAddWeight,
+      color: selectedAddColor,
+    }),
     (next) => {
       if (next.difficulty !== undefined) {
         selectedAddDifficulty = next.difficulty;
@@ -535,6 +618,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     },
     {
       onChangeHours: () => setStep('hours'),
+      onOpenCycleConfig: () => cycleConfigModal.open(el.btnOpenCycleConfig),
       onAddSubject: addSubject,
       onBackToHours: () => setStep('hours'),
       onGoDashboard: () => {
@@ -550,6 +634,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   bindDashboardStepEvents(el, signal, {
     onEditHours: () => setStep('hours'),
     onEditCycle: () => setStep('subjects'),
+    onOpenCycleConfig: () => cycleConfigModal.open(el.btnDashboardCycleConfig),
     onRequestResetWeek: showResetConfirmBar,
     onCancelResetWeek: () => {
       el.resetConfirmBar.classList.add('hidden');
@@ -665,6 +750,29 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     },
   });
 
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.defaultPrevented || event.key !== 'Escape') {
+        return;
+      }
+      if (
+        openColorPickerSubjectId !== null &&
+        !cycleConfigModal.isOpen() &&
+        el.pomoModal.classList.contains('hidden')
+      ) {
+        openColorPickerSubjectId = null;
+        if (state.step === 'subjects') {
+          renderSubjects();
+        } else if (state.step === 'dashboard') {
+          renderDashboard();
+        }
+      }
+    },
+    { signal },
+  );
+
+  cycleConfigModal.bindEvents(signal);
   pomodoroModal.bindEvents(signal);
 
   applyTheme();
@@ -674,6 +782,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   return {
     destroy: () => {
       abortController.abort();
+      cycleConfigModal.destroy();
       pomodoroModal.destroy();
     },
   };

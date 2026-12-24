@@ -7,6 +7,7 @@ import {
   formatDurationSeconds,
   formatMinutes,
   formatMonthYear,
+  formatMultiplierValue,
   formatOvertimeClock,
   formatTimeFromIso,
   formatWeekRange,
@@ -127,5 +128,21 @@ describe('calendar and compact duration formatters', () => {
     expect(formatCompactDuration(3600)).toBe('1h');
     expect(formatCompactDuration(5400)).toBe('1h30');
     expect(formatCompactDuration(7500)).toBe('2h05');
+  });
+});
+
+describe('formatMultiplierValue', () => {
+  it('formats integers without decimal separator and decimals with pt-BR comma', () => {
+    expect(formatMultiplierValue(1)).toBe('1');
+    expect(formatMultiplierValue(3.0)).toBe('3');
+    expect(formatMultiplierValue(1.5)).toBe('1,5');
+    expect(formatMultiplierValue(2.25)).toBe('2,25');
+    expect(formatMultiplierValue(2.349)).toBe('2,35');
+    expect(formatMultiplierValue(1.2)).toBe('1,2');
+  });
+
+  it('falls back to 1 on non-finite values', () => {
+    expect(formatMultiplierValue(Number.NaN)).toBe('1');
+    expect(formatMultiplierValue(Number.POSITIVE_INFINITY)).toBe('1');
   });
 });

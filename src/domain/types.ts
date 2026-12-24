@@ -8,6 +8,40 @@ export interface DifficultyInfo {
   readonly factor: number;
 }
 
+export interface DifficultyMultipliers {
+  easy: number;
+  medium: number;
+  hard: number;
+}
+
+export type WeightLevel = 1 | 2 | 3 | 4 | 5;
+
+export type WeightValues = [number, number, number, number, number];
+
+export interface CycleConfig {
+  difficultyMultipliers: DifficultyMultipliers;
+  weightValues: WeightValues;
+}
+
+export interface SubjectColorOption {
+  readonly hex: string;
+  readonly label: string;
+}
+
+export type CycleConfigFieldKey =
+  'easy' | 'medium' | 'hard' | 'weight-1' | 'weight-2' | 'weight-3' | 'weight-4' | 'weight-5';
+
+export interface CycleConfigRawInput {
+  easy: string;
+  medium: string;
+  hard: string;
+  weights: [string, string, string, string, string];
+}
+
+export type CycleConfigValidationResult =
+  | { readonly valid: true; readonly config: CycleConfig }
+  | { readonly valid: false; readonly message: string; readonly invalidField: CycleConfigFieldKey };
+
 export type ThemeMode = 'light' | 'dark';
 
 export type ThemePreference = ThemeMode | null;
@@ -144,6 +178,7 @@ export interface AppState {
   studySessions: StudySession[];
   theme: ThemePreference;
   pomodoroConfig: PomodoroConfig;
+  cycleConfig: CycleConfig;
 }
 
 export interface CalculatedSubject {
@@ -153,6 +188,7 @@ export interface CalculatedSubject {
   difficultyLabel: string;
   difficultyFactor: number;
   weight: number;
+  weightFactor: number;
   score: number;
   color: string;
   studiedSeconds: number;

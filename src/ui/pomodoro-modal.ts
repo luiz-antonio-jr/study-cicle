@@ -3,6 +3,7 @@ import {
   formatClock,
   formatDurationSeconds,
   formatMinutes,
+  formatMultiplierValue,
   formatOvertimeClock,
 } from '../domain/formatters';
 import type {
@@ -81,7 +82,12 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       return null;
     }
     const state = deps.getState();
-    const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
+    const calc = calculateCycle(
+      state.weeklyHours,
+      state.subjects,
+      state.pomodoroConfig.focusMin,
+      state.cycleConfig,
+    );
     return calc.items.find((item) => item.id === subjectId) ?? null;
   }
 
@@ -98,7 +104,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.pomoSubjectName.textContent = item.name;
     el.pomoSubjectDifficulty.textContent = item.difficultyLabel;
     el.pomoSubjectDifficulty.className = `difficulty-badge ${item.difficulty}`;
-    el.pomoSubjectWeight.textContent = `Peso ${item.weight}`;
+    el.pomoSubjectWeight.textContent = `Peso ${formatMultiplierValue(item.weightFactor)}`;
     const extraSuffix =
       item.extraSeconds > 0 ? ` (+${formatDurationSeconds(item.extraSeconds)} extra)` : '';
     el.pomoSubjectProgress.textContent = `Estudado: ${formatDurationSeconds(item.studiedSeconds)} / ${formatMinutes(item.allocatedMinutes)}${extraSuffix}`;
