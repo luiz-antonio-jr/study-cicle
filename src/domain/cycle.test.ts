@@ -6,6 +6,7 @@ import {
   DIFFICULTY_ORDER,
   getDifficulty,
   getNextColor,
+  isSubjectGoalCompleted,
   parseWeeklyHoursInput,
   pickNextColor,
   SUBJECT_COLORS,
@@ -73,11 +74,13 @@ describe('calculateCycle', () => {
     expect(calculateCycle(0, [makeSubject({ id: '1', name: 'Math' })], 25)).toEqual({
       totalMinutes: 0,
       totalScore: 0,
+      completedSubjectsCount: 0,
       items: [],
     });
     expect(calculateCycle(10, [], 25)).toEqual({
       totalMinutes: 600,
       totalScore: 0,
+      completedSubjectsCount: 0,
       items: [],
     });
   });
@@ -141,8 +144,31 @@ describe('calculateCycle', () => {
     expect(item?.allocatedSeconds).toBe(3600);
     expect(item?.progressPercent).toBe(100);
     expect(item?.remainingSeconds).toBe(0);
+    expect(item?.isCompleted).toBe(true);
     expect(item?.estimatedPomodoros).toBe(2);
     expect(item?.percentage).toBe(100);
+    expect(result.completedSubjectsCount).toBe(1);
+  });
+
+  it('evaluates isSubjectGoalCompleted and aggregates completedSubjectsCount', () => {
+    expect(isSubjectGoalCompleted(0, 0)).toBe(false);
+    expect(isSubjectGoalCompleted(3600, 1)).toBe(false);
+    expect(isSubjectGoalCompleted(3600, 0)).toBe(true);
+
+    const partial = calculateCycle(2, [
+      makeSubject({ id: 'a', name: 'A', difficulty: 'easy', weight: 1, studiedSeconds: 3600 }),
+      makeSubject({ id: 'b', name: 'B', difficulty: 'easy', weight: 1, studiedSeconds: 1800 }),
+    ]);
+    expect(partial.completedSubjectsCount).toBe(1);
+    expect(partial.items.find((item) => item.id === 'a')?.isCompleted).toBe(true);
+    expect(partial.items.find((item) => item.id === 'b')?.isCompleted).toBe(false);
+
+    const allDone = calculateCycle(2, [
+      makeSubject({ id: 'a', name: 'A', difficulty: 'easy', weight: 1, studiedSeconds: 3600 }),
+      makeSubject({ id: 'b', name: 'B', difficulty: 'easy', weight: 1, studiedSeconds: 4000 }),
+    ]);
+    expect(allDone.completedSubjectsCount).toBe(2);
+    expect(allDone.items.every((item) => item.isCompleted)).toBe(true);
   });
 });
 

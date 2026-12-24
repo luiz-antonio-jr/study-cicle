@@ -27,6 +27,14 @@
   --hard-text: #be123c;
   --hard-border: #fecdd3;
 
+  --completed-bg: #ecfdf5;
+  --completed-border: #a7f3d0;
+  --completed-accent: #10b981;
+  --completed-text: #047857;
+  --completed-btn-bg: #d1fae5;
+  --completed-btn-text: #065f46;
+  --completed-btn-border: #6ee7b7;
+
   --danger: #e11d48;
   --danger-hover: #be123c;
   --danger-soft: #fff1f2;
@@ -80,6 +88,14 @@
   --hard-bg: rgba(244, 63, 94, 0.16);
   --hard-text: #fda4af;
   --hard-border: rgba(253, 164, 175, 0.3);
+
+  --completed-bg: rgba(16, 185, 129, 0.1);
+  --completed-border: rgba(52, 211, 153, 0.28);
+  --completed-accent: #10b981;
+  --completed-text: #6ee7b7;
+  --completed-btn-bg: rgba(16, 185, 129, 0.18);
+  --completed-btn-text: #6ee7b7;
+  --completed-btn-border: rgba(110, 231, 183, 0.35);
 
   --danger: #f43f5e;
   --danger-hover: #fb7185;
@@ -1001,6 +1017,17 @@ input:focus-visible {
   margin-bottom: 6px;
 }
 
+.kpi-value-suffix {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  letter-spacing: 0;
+}
+
+.kpi-value.all-completed {
+  color: var(--completed-text);
+}
+
 .kpi-meta {
   font-size: 0.82rem;
   color: var(--text-soft);
@@ -1104,6 +1131,28 @@ input:focus-visible {
 .subject-card:hover {
   box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
+}
+
+.subject-card.completed {
+  background: var(--completed-bg);
+  border-color: var(--completed-border);
+  opacity: 0.78;
+  box-shadow: none;
+}
+
+.subject-card.completed:hover {
+  box-shadow: var(--shadow-sm);
+  border-color: var(--completed-border);
+}
+
+.subject-card.completed .subject-card-accent,
+.subject-card.completed .progress-fill {
+  background-color: var(--completed-accent);
+}
+
+.subject-progress-status {
+  color: var(--completed-text);
+  font-weight: 600;
 }
 
 .subject-card-accent {
@@ -1227,8 +1276,15 @@ input:focus-visible {
   font-size: 0.88rem;
 }
 
-.btn-study:hover {
+.btn-study:hover:not(:disabled) {
   background: var(--primary-hover);
+}
+
+.btn-study.btn-study-completed {
+  background: var(--completed-btn-bg);
+  color: var(--completed-btn-text);
+  border-color: var(--completed-btn-border);
+  opacity: 0.9;
 }
 
 .dashboard-footer-actions {

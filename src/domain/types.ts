@@ -55,12 +55,14 @@ export interface CalculatedSubject {
   percentage: number;
   progressPercent: number;
   remainingSeconds: number;
+  isCompleted: boolean;
   estimatedPomodoros: number;
 }
 
 export interface CycleCalculation {
   totalMinutes: number;
   totalScore: number;
+  completedSubjectsCount: number;
   items: CalculatedSubject[];
 }
 

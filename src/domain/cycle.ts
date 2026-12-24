@@ -87,6 +87,13 @@ interface AllocationEntry {
   remainder: number;
 }
 
+export function isSubjectGoalCompleted(
+  allocatedSeconds: number,
+  remainingSeconds: number,
+): boolean {
+  return allocatedSeconds > 0 && remainingSeconds === 0;
+}
+
 /**
  * Distributes weeklyHours across subjects proportionally by (difficultyFactor * weight)
  * using the Largest Remainder Method (Hamilton's method) on integer minutes,
@@ -106,6 +113,7 @@ export function calculateCycle(
     return {
       totalMinutes,
       totalScore: 0,
+      completedSubjectsCount: 0,
       items: [],
     };
   }
@@ -181,6 +189,7 @@ export function calculateCycle(
     const progressPercent =
       allocatedSeconds > 0 ? Math.min(100, (studiedSeconds / allocatedSeconds) * 100) : 0;
     const remainingSeconds = Math.max(0, allocatedSeconds - studiedSeconds);
+    const isCompleted = isSubjectGoalCompleted(allocatedSeconds, remainingSeconds);
     const estimatedPomodoros =
       allocatedMinutes > 0 ? Math.max(1, Math.round(allocatedMinutes / focusMin)) : 0;
 
@@ -200,13 +209,17 @@ export function calculateCycle(
       percentage,
       progressPercent,
       remainingSeconds,
+      isCompleted,
       estimatedPomodoros,
     };
   });
 
+  const completedSubjectsCount = items.filter((item) => item.isCompleted).length;
+
   return {
     totalMinutes,
     totalScore,
+    completedSubjectsCount,
     items,
   };
 }

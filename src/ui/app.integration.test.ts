@@ -298,4 +298,219 @@ describe('app integration flows', () => {
     };
     expect(persisted.theme).toBe(nextTheme);
   });
+
+  it('highlights completed subject cards, locks Pomodoro, and updates completed KPI counter', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Matemática',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#4f46e5',
+          },
+          {
+            id: 's2',
+            name: 'História',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 0,
+            completedPomodoros: 0,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('1 / 2 concluída');
+    expect(kpiCount.getAttribute('aria-label')).toBe('1 de 2 matérias concluída no ciclo');
+    expect(kpiCount.classList.contains('all-completed')).toBe(false);
+
+    const cards = document.querySelectorAll<HTMLElement>('.subject-card');
+    expect(cards.length).toBe(2);
+
+    const completedCard = cards[0];
+    const pendingCard = cards[1];
+    expect(completedCard?.classList.contains('completed')).toBe(true);
+    expect(completedCard?.getAttribute('data-completed')).toBe('true');
+    expect(completedCard?.textContent).toContain('Meta concluída!');
+
+    const completedBtn = completedCard?.querySelector<HTMLButtonElement>('.btn-study');
+    expect(completedBtn?.disabled).toBe(true);
+    expect(completedBtn?.classList.contains('btn-study-completed')).toBe(true);
+    expect(completedBtn?.textContent).toContain('Concluída');
+    completedBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+
+    expect(pendingCard?.classList.contains('completed')).toBe(false);
+    const pendingBtn = pendingCard?.querySelector<HTMLButtonElement>('.btn-study');
+    expect(pendingBtn?.disabled).toBe(false);
+    expect(pendingBtn?.textContent).toContain('Estudar');
+    pendingBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+  });
+
+  it('locks further focus inside Pomodoro modal when subject goal completes during a session', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 1,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Química',
+            difficulty: 'medium',
+            weight: 1,
+            studiedSeconds: 3540,
+            completedPomodoros: 2,
+            color: '#0d9488',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 1,
+          shortBreakMin: 1,
+          longBreakMin: 2,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({ alarmService });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('0 / 1 concluídas');
+
+    getRequiredElement<HTMLButtonElement>('.btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(60_000);
+
+    expect(kpiCount.textContent).toBe('1 / 1 concluída');
+    expect(kpiCount.classList.contains('all-completed')).toBe(true);
+
+    const card = getRequiredElement<HTMLElement>('.subject-card');
+    expect(card.classList.contains('completed')).toBe(true);
+    const cardBtn = card.querySelector<HTMLButtonElement>('.btn-study');
+    expect(cardBtn?.disabled).toBe(true);
+    expect(cardBtn?.textContent).toContain('Concluída');
+
+    const toggleBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle');
+    expect(toggleBtn.disabled).toBe(true);
+    expect(toggleBtn.textContent).toBe('Concluída');
+    expect(getRequiredElement('#pomo-status').textContent).toBe('Meta da matéria concluída');
+    expect(getRequiredElement('#pomo-complete-banner').classList.contains('hidden')).toBe(false);
+
+    const nextActionBtn = getRequiredElement<HTMLButtonElement>('#btn-pomo-next-action');
+    expect(nextActionBtn.textContent).toBe('Fechar');
+    nextActionBtn.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
+  });
+
+  it('re-enables completed subjects after resetting the week or increasing weekly hours', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 2,
+        subjects: [
+          {
+            id: 's1',
+            name: 'Biologia',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#059669',
+          },
+          {
+            id: 's2',
+            name: 'Geografia',
+            difficulty: 'easy',
+            weight: 1,
+            studiedSeconds: 3600,
+            completedPomodoros: 2,
+            color: '#0284c7',
+          },
+        ],
+        theme: 'light',
+        pomodoroConfig: {
+          focusMin: 25,
+          shortBreakMin: 5,
+          longBreakMin: 15,
+          soundEnabled: true,
+        },
+      }),
+    );
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    const kpiCount = getRequiredElement<HTMLElement>('#kpi-subject-count');
+    expect(kpiCount.textContent).toBe('2 / 2 concluídas');
+    expect(kpiCount.classList.contains('all-completed')).toBe(true);
+
+    // Increase weekly hours from 2 to 4 -> subjects now have remaining time
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    const hoursInput = getRequiredElement<HTMLInputElement>('#weekly-hours-input');
+    hoursInput.value = '4';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+
+    expect(kpiCount.textContent).toBe('0 / 2 concluídas');
+    expect(kpiCount.classList.contains('all-completed')).toBe(false);
+    for (const card of document.querySelectorAll<HTMLElement>('.subject-card')) {
+      expect(card.classList.contains('completed')).toBe(false);
+      const btn = card.querySelector<HTMLButtonElement>('.btn-study');
+      expect(btn?.disabled).toBe(false);
+      expect(btn?.textContent).toContain('Estudar');
+    }
+
+    // Now test reset week from completed state
+    app.destroy();
+    document.body.innerHTML = bodyMarkup;
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+    // Reduce back to 2h so both are completed again
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '2';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('2 / 2 concluídas');
+
+    getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-reset').click();
+
+    expect(getRequiredElement('#kpi-subject-count').textContent).toBe('0 / 2 concluídas');
+    const firstBtn = document.querySelector<HTMLButtonElement>('.subject-card .btn-study');
+    expect(firstBtn?.disabled).toBe(false);
+    expect(firstBtn?.textContent).toContain('Estudar');
+    firstBtn?.click();
+    expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(false);
+  });
 });

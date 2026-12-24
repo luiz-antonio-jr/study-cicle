@@ -41,6 +41,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   let activeSubjectId: string | null = null;
   let pomodoro: PomodoroController | null = null;
   let suggestedNextMode: PomodoroMode = 'shortBreak';
+  let completedSubjectGoalInSession = false;
   let lastFocusedElement: Element | null = null;
 
   function findSubject(subjectId: string | null): Subject | null {
@@ -57,6 +58,10 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     const state = deps.getState();
     const calc = calculateCycle(state.weeklyHours, state.subjects, state.pomodoroConfig.focusMin);
     return calc.items.find((item) => item.id === subjectId) ?? null;
+  }
+
+  function isActiveSubjectCompleted(): boolean {
+    return Boolean(findCalculatedItem(activeSubjectId)?.isCompleted);
   }
 
   function updateSubjectProgress(): void {
@@ -110,7 +115,13 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       RING_CIRCUMFERENCE * (1 - snap.progressRatio),
     );
 
-    if (snap.isRunning) {
+    const focusBlocked = snap.mode === 'focus' && !snap.isRunning && isActiveSubjectCompleted();
+    el.btnPomoToggle.disabled = focusBlocked;
+
+    if (focusBlocked) {
+      el.pomoStatus.textContent = 'Meta da matéria concluída';
+      el.btnPomoToggle.textContent = 'Concluída';
+    } else if (snap.isRunning) {
       el.pomoStatus.textContent =
         snap.mode === 'focus'
           ? 'Focando...'
@@ -160,11 +171,20 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
 
     if (info.mode === 'focus') {
       creditFocusToActiveSubject(info.creditedSeconds, true);
-      suggestedNextMode = info.suggestedNextMode;
       const durationLabel = formatDurationSeconds(info.creditedSeconds);
-      el.pomoCompleteText.textContent = `Pomodoro concluído! +${durationLabel} registrados em ${subjectName}.`;
-      el.btnPomoNextAction.textContent =
-        info.suggestedNextMode === 'longBreak' ? 'Iniciar pausa longa' : 'Iniciar pausa curta';
+      if (isActiveSubjectCompleted()) {
+        completedSubjectGoalInSession = true;
+        el.pomoCompleteText.textContent = `Meta concluída! +${durationLabel} registrados em ${subjectName}.`;
+        el.btnPomoNextAction.textContent = 'Fechar';
+        if (pomodoro) {
+          renderPomodoroState(pomodoro.getState());
+        }
+      } else {
+        suggestedNextMode = info.suggestedNextMode;
+        el.pomoCompleteText.textContent = `Pomodoro concluído! +${durationLabel} registrados em ${subjectName}.`;
+        el.btnPomoNextAction.textContent =
+          info.suggestedNextMode === 'longBreak' ? 'Iniciar pausa longa' : 'Iniciar pausa curta';
+      }
     } else {
       suggestedNextMode = 'focus';
       el.pomoCompleteText.textContent = 'Pausa concluída! Hora de voltar ao foco.';
@@ -202,12 +222,13 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   }
 
   function open(subjectId: string): void {
-    const subject = findSubject(subjectId);
-    if (!subject) {
+    const calculatedItem = findCalculatedItem(subjectId);
+    if (!calculatedItem || calculatedItem.isCompleted) {
       return;
     }
     lastFocusedElement = document.activeElement;
     activeSubjectId = subjectId;
+    completedSubjectGoalInSession = false;
 
     const timer = ensurePomodoro();
     timer.configure(deps.getState().pomodoroConfig);
@@ -231,6 +252,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
   function finalizeClose(): void {
     pomodoro?.destroy();
     activeSubjectId = null;
+    completedSubjectGoalInSession = false;
     el.pomoModal.classList.add('hidden');
     el.pomoUnsavedBar.classList.add('hidden');
     el.pomoCompleteBanner.classList.add('hidden');
@@ -410,9 +432,13 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         if (!pomodoro) {
           return;
         }
+        const snap = pomodoro.getState();
+        if (snap.mode === 'focus' && !snap.isRunning && isActiveSubjectCompleted()) {
+          return;
+        }
         el.pomoCompleteBanner.classList.add('hidden');
         el.pomoUnsavedBar.classList.add('hidden');
-        if (pomodoro.getState().isRunning) {
+        if (snap.isRunning) {
           pomodoro.pause();
         } else {
           pomodoro.start();
@@ -439,6 +465,10 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     el.btnPomoNextAction.addEventListener(
       'click',
       () => {
+        if (completedSubjectGoalInSession) {
+          finalizeClose();
+          return;
+        }
         if (!pomodoro) {
           return;
         }
