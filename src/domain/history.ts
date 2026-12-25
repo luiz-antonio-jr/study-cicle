@@ -18,6 +18,11 @@ import type {
 
 export const MAX_STORED_SESSIONS = 2000;
 export const MAX_STORED_REST_DATES = 2000;
+export const MIN_VALID_YEAR = 1970;
+export const MAX_VALID_YEAR = 2100;
+
+const MAX_OCCURRENCE_SPAN_WEEKS = 52 * 150;
+const MAX_REST_GAP_DAYS = 366 * 150;
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -43,6 +48,9 @@ export function parseDateKey(dateKey: string): { year: number; month: number; da
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
+  if (year < MIN_VALID_YEAR || year > MAX_VALID_YEAR) {
+    return null;
+  }
   if (month < 1 || month > 12 || day < 1 || day > 31) {
     return null;
   }
@@ -231,7 +239,7 @@ export function getRestWeekdayOccurrencesBefore(
   const offset = (weekday - startWeekday + 7) % 7;
   let cursor = addDaysToDateKey(startDateKey, offset);
   const occurrences: string[] = [];
-  while (cursor < endExclusiveDateKey) {
+  while (cursor < endExclusiveDateKey && occurrences.length < MAX_OCCURRENCE_SPAN_WEEKS) {
     occurrences.push(cursor);
     cursor = addDaysToDateKey(cursor, 7);
   }
@@ -813,11 +821,16 @@ function areAllDaysBetweenRest(
       (dateKey) => dateKey > prevDateKey && dateKey < nextDateKey,
     );
   }
+  let checkedDays = 0;
   while (cursor < nextDateKey) {
+    if (checkedDays >= MAX_REST_GAP_DAYS) {
+      return false;
+    }
     if (!isRestDay(cursor, restDays)) {
       return false;
     }
     cursor = addDaysToDateKey(cursor, 1);
+    checkedDays += 1;
   }
   return true;
 }

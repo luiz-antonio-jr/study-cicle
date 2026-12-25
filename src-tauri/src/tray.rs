@@ -13,6 +13,7 @@ pub const EVENT_TRAY_TOGGLE_POMODORO: &str = "tray-toggle-pomodoro";
 
 const APP_TITLE: &str = "Ciclo de Estudos";
 const MAX_SUBJECT_CHARS: usize = 36;
+const MAX_CLOCK_CHARS: usize = 24;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,15 +85,15 @@ pub fn format_mode_label(mode: &str) -> &'static str {
 }
 
 pub fn truncate_subject_name(name: &str, max_chars: usize) -> String {
-    let trimmed = name.trim();
-    if trimmed.is_empty() || max_chars == 0 {
+    let sanitized = crate::notifications::sanitize_notification_text(name, usize::MAX);
+    if sanitized.is_empty() || max_chars == 0 {
         return String::new();
     }
-    let char_count = trimmed.chars().count();
+    let char_count = sanitized.chars().count();
     if char_count <= max_chars {
-        return trimmed.to_string();
+        return sanitized;
     }
-    let mut truncated = trimmed
+    let mut truncated = sanitized
         .chars()
         .take(max_chars.saturating_sub(1))
         .collect::<String>();
@@ -120,7 +121,7 @@ pub fn format_tray_tooltip(status: &TrayPomodoroStatus) -> String {
         }
     };
 
-    let clock = status.clock_text.trim();
+    let clock = crate::notifications::sanitize_notification_text(&status.clock_text, MAX_CLOCK_CHARS);
     let detail = if clock.is_empty() {
         state_label
     } else {
@@ -385,5 +386,26 @@ mod tests {
         assert!(!should_hide_on_close(true, true));
         assert!(!should_hide_on_close(false, false));
         assert!(!should_hide_on_close(false, true));
+    }
+
+    #[test]
+    fn format_tray_tooltip_sanitizes_control_chars_and_bounds_clock_text() {
+        let long_clock = "25:00\n\t\u{0007}123456789012345678901234567890";
+        let tooltip = format_tray_tooltip(&make_status(
+            true,
+            true,
+            false,
+            "focus",
+            long_clock,
+            Some("História\n\tGeral\u{0007}"),
+        ));
+        assert!(!tooltip.contains('\n'));
+        assert!(!tooltip.contains('\t'));
+        assert!(!tooltip.contains('\u{0007}'));
+        assert!(tooltip.contains("História Geral"));
+        let expected_clock =
+            crate::notifications::sanitize_notification_text(long_clock, MAX_CLOCK_CHARS);
+        assert!(tooltip.contains(&expected_clock));
+        assert_eq!(expected_clock.chars().count(), MAX_CLOCK_CHARS);
     }
 }

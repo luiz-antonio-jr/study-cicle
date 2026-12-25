@@ -7,22 +7,26 @@ mkdir -p "$DEST_DIR"
 
 copied=0
 
-copy_glob() {
-  local pattern="$1"
+copy_matches() {
+  local dir="$1"
+  local ext="$2"
+  if [[ ! -d "$dir" ]]; then
+    return
+  fi
   shopt -s nullglob
-  local matches=($pattern)
+  local matches=("$dir"/*."$ext")
   shopt -u nullglob
   for file in "${matches[@]}"; do
-    cp -f "$file" "$DEST_DIR/"
+    cp -f -- "$file" "$DEST_DIR/"
     echo "Copiado: $(basename "$file") -> instaladores/linux/"
     copied=$((copied + 1))
   done
 }
 
-copy_glob "$REPO_ROOT/src-tauri/target/release/bundle/deb/*.deb"
-copy_glob "$REPO_ROOT/src-tauri/target/release/bundle/rpm/*.rpm"
-copy_glob "$REPO_ROOT/src-tauri/target/release/bundle/appimage/*.AppImage"
-copy_glob "$REPO_ROOT/packaging/arch/*.pkg.tar.zst"
+copy_matches "$REPO_ROOT/src-tauri/target/release/bundle/deb" "deb"
+copy_matches "$REPO_ROOT/src-tauri/target/release/bundle/rpm" "rpm"
+copy_matches "$REPO_ROOT/src-tauri/target/release/bundle/appimage" "AppImage"
+copy_matches "$REPO_ROOT/packaging/arch" "pkg.tar.zst"
 
 if [[ "$copied" -eq 0 ]]; then
   echo "Nenhum instalador Linux encontrado. Rode o build primeiro (ex.: cargo tauri build --bundles deb,rpm)." >&2
