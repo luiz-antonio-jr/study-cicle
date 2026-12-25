@@ -46,7 +46,7 @@ pub fn format_gvariant_string(input: &str) -> String {
     escaped
 }
 
-#[cfg(test)]
+#[cfg(any(target_os = "linux", test))]
 pub fn escape_xml_text(input: &str) -> String {
     let mut escaped = String::with_capacity(input.len());
     for ch in input.chars() {
@@ -60,6 +60,11 @@ pub fn escape_xml_text(input: &str) -> String {
         }
     }
     escaped
+}
+
+#[cfg(any(target_os = "linux", test))]
+pub fn prepare_linux_notification_body(body: &str) -> String {
+    escape_xml_text(body)
 }
 
 #[cfg(any(target_os = "windows", test))]
@@ -92,55 +97,47 @@ pub fn build_windows_toast_script() -> &'static str {
 
 #[cfg(target_os = "linux")]
 fn dispatch_native_notification(title: &str, body: &str) -> bool {
-    use std::process::{Command, Stdio};
+    use std::process::Command;
 
-    let notify_send_ok = Command::new("notify-send")
-        .args(["--app-name", APP_NAME, "--", title, body])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .is_ok();
+    let escaped_body = prepare_linux_notification_body(body);
 
-    if notify_send_ok {
+    let mut notify_cmd = Command::new(crate::security::resolve_unix_binary("notify-send"));
+    notify_cmd.args(["--app-name", APP_NAME, "--", title, &escaped_body]);
+    if crate::security::spawn_and_reap(notify_cmd) {
         return true;
     }
 
-    Command::new("gdbus")
-        .args([
-            "call",
-            "--session",
-            "--dest",
-            "org.freedesktop.Notifications",
-            "--object-path",
-            "/org/freedesktop/Notifications",
-            "--method",
-            "org.freedesktop.Notifications.Notify",
-            &format_gvariant_string(APP_NAME),
-            "0",
-            "''",
-            &format_gvariant_string(title),
-            &format_gvariant_string(body),
-            "[]",
-            "{}",
-            "5000",
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .is_ok()
+    let mut gdbus_cmd = Command::new(crate::security::resolve_unix_binary("gdbus"));
+    gdbus_cmd.args([
+        "call",
+        "--session",
+        "--dest",
+        "org.freedesktop.Notifications",
+        "--object-path",
+        "/org/freedesktop/Notifications",
+        "--method",
+        "org.freedesktop.Notifications.Notify",
+        &format_gvariant_string(APP_NAME),
+        "0",
+        "''",
+        &format_gvariant_string(title),
+        &format_gvariant_string(&escaped_body),
+        "[]",
+        "{}",
+        "5000",
+    ]);
+    crate::security::spawn_and_reap(gdbus_cmd)
 }
 
 #[cfg(target_os = "windows")]
 fn dispatch_native_notification(title: &str, body: &str) -> bool {
     use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
+    use std::process::Command;
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    Command::new("powershell.exe")
-        .creation_flags(CREATE_NO_WINDOW)
+    let mut cmd = Command::new(crate::security::resolve_windows_powershell());
+    cmd.creation_flags(CREATE_NO_WINDOW)
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -150,12 +147,8 @@ fn dispatch_native_notification(title: &str, body: &str) -> bool {
             build_windows_toast_script(),
         ])
         .env("CICLO_NOTIF_TITLE", title)
-        .env("CICLO_NOTIF_BODY", body)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .is_ok()
+        .env("CICLO_NOTIF_BODY", body);
+    crate::security::spawn_and_reap(cmd)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
@@ -201,6 +194,14 @@ mod tests {
         assert_eq!(
             escape_xml_text("<tag a=\"1\" b='2'>A & B</tag>"),
             "&lt;tag a=&quot;1&quot; b=&apos;2&apos;&gt;A &amp; B&lt;/tag&gt;"
+        );
+    }
+
+    #[test]
+    fn prepare_linux_notification_body_escapes_pango_markup() {
+        assert_eq!(
+            prepare_linux_notification_body("<a href=\"https://evil.test\">Matemática</a> & Física"),
+            "&lt;a href=&quot;https://evil.test&quot;&gt;Matemática&lt;/a&gt; &amp; Física"
         );
     }
 

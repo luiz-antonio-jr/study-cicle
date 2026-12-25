@@ -1,8 +1,30 @@
 mod notifications;
+mod security;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
+use std::time::Duration;
+use tauri::Manager;
 
 static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
+const ALARM_COOLDOWN: Duration = Duration::from_millis(1000);
+const NOTIFICATION_COOLDOWN: Duration = Duration::from_millis(400);
+
+struct IpcRateLimiters {
+    alarm: security::CooldownLimiter,
+    alarm_available: AtomicBool,
+    notification: security::CooldownLimiter,
+}
+
+impl Default for IpcRateLimiters {
+    fn default() -> Self {
+        Self {
+            alarm: security::CooldownLimiter::new(ALARM_COOLDOWN),
+            alarm_available: AtomicBool::new(false),
+            notification: security::CooldownLimiter::new(NOTIFICATION_COOLDOWN),
+        }
+    }
+}
 
 fn build_alarm_wav() -> Vec<u8> {
     let sample_rate: u32 = 44_100;
@@ -68,30 +90,30 @@ fn alarm_wav_bytes() -> &'static [u8] {
 }
 
 #[cfg(target_os = "linux")]
-fn play_native_alarm() -> bool {
-    use std::fs;
-    use std::process::{Command, Stdio};
+fn play_native_alarm(cache_dir: Option<std::path::PathBuf>) -> bool {
+    use std::path::PathBuf;
+    use std::process::Command;
 
-    let wav = alarm_wav_bytes();
-    let path = std::env::temp_dir().join("ciclo-de-estudos-alarm.wav");
-    let needs_write = match fs::metadata(&path) {
-        Ok(meta) => meta.len() != wav.len() as u64,
-        Err(_) => true,
+    let private_dir = cache_dir.or_else(|| {
+        std::env::var_os("XDG_RUNTIME_DIR")
+            .filter(|val| !val.is_empty())
+            .map(|dir| PathBuf::from(dir).join("ciclo-de-estudos"))
+    });
+
+    let Some(dir) = private_dir else {
+        return false;
     };
 
-    if needs_write && fs::write(&path, wav).is_err() {
+    let wav = alarm_wav_bytes();
+    let Ok(path) = security::write_private_alarm_file(&dir, "ciclo-de-estudos-alarm.wav", wav)
+    else {
         return false;
-    }
+    };
 
     for player in ["pw-play", "paplay", "aplay"] {
-        if Command::new(player)
-            .arg(&path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .is_ok()
-        {
+        let mut cmd = Command::new(security::resolve_unix_binary(player));
+        cmd.arg(&path);
+        if security::spawn_and_reap(cmd) {
             return true;
         }
     }
@@ -100,7 +122,7 @@ fn play_native_alarm() -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn play_native_alarm() -> bool {
+fn play_native_alarm(_cache_dir: Option<std::path::PathBuf>) -> bool {
     use std::ffi::c_void;
 
     #[link(name = "winmm")]
@@ -126,23 +148,39 @@ fn play_native_alarm() -> bool {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-fn play_native_alarm() -> bool {
+fn play_native_alarm(_cache_dir: Option<std::path::PathBuf>) -> bool {
     false
 }
 
 #[tauri::command]
-fn play_alarm() -> bool {
-    play_native_alarm()
+fn play_alarm(app: tauri::AppHandle, limiters: tauri::State<'_, IpcRateLimiters>) -> bool {
+    if !limiters.alarm.try_acquire() {
+        return limiters.alarm_available.load(Ordering::Relaxed);
+    }
+    let cache_dir = app.path().app_cache_dir().ok();
+    let played = play_native_alarm(cache_dir);
+    if played {
+        limiters.alarm_available.store(true, Ordering::Relaxed);
+    }
+    played
 }
 
 #[tauri::command]
-fn send_notification(title: String, body: String) -> bool {
+fn send_notification(
+    limiters: tauri::State<'_, IpcRateLimiters>,
+    title: String,
+    body: String,
+) -> bool {
+    if !limiters.notification.try_acquire() {
+        return false;
+    }
     notifications::send_native_notification(&title, &body)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(IpcRateLimiters::default())
         .invoke_handler(tauri::generate_handler![play_alarm, send_notification])
         .run(tauri::generate_context!())
         .expect("error while running Ciclo de Estudos");

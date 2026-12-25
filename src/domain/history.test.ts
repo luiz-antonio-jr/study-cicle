@@ -25,6 +25,8 @@ import {
   isWeekdayIndex,
   MAX_STORED_REST_DATES,
   MAX_STORED_SESSIONS,
+  MAX_VALID_YEAR,
+  MIN_VALID_YEAR,
   parseDateKey,
   pinRestDate,
   sanitizeRestDaysConfig,
@@ -68,6 +70,35 @@ describe('calendar date helpers', () => {
     expect(parseDateKey('2026-12-24')).toEqual({ year: 2026, month: 12, day: 24 });
     expect(parseDateKey('2026-02-30')).toBeNull();
     expect(parseDateKey('invalid')).toBeNull();
+  });
+
+  it('bounds accepted years to prevent unbounded calendar loop DoS', () => {
+    expect(MIN_VALID_YEAR).toBe(1970);
+    expect(MAX_VALID_YEAR).toBe(2100);
+    expect(isValidDateKey('1970-01-01')).toBe(true);
+    expect(isValidDateKey('2100-12-31')).toBe(true);
+    expect(parseDateKey('1970-01-01')).toEqual({ year: 1970, month: 1, day: 1 });
+    expect(parseDateKey('2100-12-31')).toEqual({ year: 2100, month: 12, day: 31 });
+
+    expect(isValidDateKey('0001-01-01')).toBe(false);
+    expect(isValidDateKey('1969-12-31')).toBe(false);
+    expect(isValidDateKey('2101-01-01')).toBe(false);
+    expect(isValidDateKey('9999-12-31')).toBe(false);
+    expect(parseDateKey('0001-01-01')).toBeNull();
+    expect(parseDateKey('9999-12-31')).toBeNull();
+
+    const sanitized = sanitizeStudySessions([
+      {
+        id: 'extreme-date',
+        subjectId: 's1',
+        subjectName: 'Matemática',
+        durationSeconds: 1500,
+        dateKey: '0001-01-01',
+        completedAt: '2026-12-24T12:00:00.000Z',
+      },
+    ]);
+    // Out-of-range dateKey must be rejected rather than persisted
+    expect(sanitized[0]?.dateKey).toBe('2026-12-24');
   });
 
   it('formats local Date objects into YYYY-MM-DD without UTC drift', () => {
