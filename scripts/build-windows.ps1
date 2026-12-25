@@ -8,7 +8,7 @@ Push-Location $RepoRoot
 try {
     if (-not (Get-Command cargo-tauri -ErrorAction SilentlyContinue)) {
         Write-Host "tauri-cli nao encontrado. Instalando tauri-cli v2..."
-        cargo install tauri-cli --version "^2" --locked
+        cargo install tauri-cli --version "=2.13.1" --locked
     }
 
     Write-Host "Gerando instaladores Windows (.exe NSIS e .msi WiX)..."
