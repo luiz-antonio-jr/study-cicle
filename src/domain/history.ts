@@ -383,7 +383,7 @@ export function getWeekStartKey(dateKey: string): string {
 }
 
 export function getWeekEndKey(weekStartKey: string): string {
-  return addDaysToDateKey(weekStartKey, 6);
+  return shiftCalendarDateKey(weekStartKey, 6) ?? weekStartKey;
 }
 
 export function shiftYearMonth(

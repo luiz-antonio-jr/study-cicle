@@ -1069,6 +1069,9 @@ describe('rest day configuration helpers', () => {
     const aboveMax = buildMonthlyCalendarGrid(2101, 1, [], 20, '2100-12-31');
     expect(aboveMax.year).toBe(MAX_VALID_YEAR);
     expect(aboveMax.weeks.length).toBeLessThanOrEqual(6);
+
+    expect(getWeekEndKey('1969-12-28')).toBe('1970-01-03');
+    expect(getWeekEndKey('2100-12-26')).toBe('2101-01-01');
   });
 
   it('toggles recurring weekdays with future-only vs all scopes accurately', () => {
