@@ -1,3 +1,4 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import { formatDurationSeconds } from '../domain/formatters';
 import type { PomodoroMode } from '../domain/types';
 
@@ -43,11 +44,10 @@ const NOTIFICATION_TAG = 'study-cycle-pomodoro';
 function getDefaultTauriInvoke():
   | ((command: string, args?: Record<string, unknown>) => Promise<unknown>)
   | null {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || !isTauri()) {
     return null;
   }
-  const invoke = window.__TAURI__?.core?.invoke;
-  return typeof invoke === 'function' ? (command, args) => invoke(command, args) : null;
+  return (command, args) => invoke(command, args);
 }
 
 function getDefaultNotificationCtor(): WebNotificationConstructor | null {

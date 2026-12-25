@@ -1,3 +1,5 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+
 export interface AlarmNote {
   readonly freq: number;
   readonly start: number;
@@ -101,11 +103,10 @@ function getDefaultAudioContextCtor(): AudioContextCtor | undefined {
 }
 
 function getDefaultTauriInvoke(): ((command: string) => Promise<unknown>) | null {
-  if (typeof window === 'undefined') {
+  if (typeof window === 'undefined' || !isTauri()) {
     return null;
   }
-  const invoke = window.__TAURI__?.core?.invoke;
-  return typeof invoke === 'function' ? (command) => invoke(command) : null;
+  return (command) => invoke(command);
 }
 
 function scheduleWebAudioNotes(ctx: AudioContext): void {

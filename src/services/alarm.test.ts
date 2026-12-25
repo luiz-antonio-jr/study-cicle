@@ -92,6 +92,15 @@ describe('createAlarmService', () => {
     expect(playAudio).toHaveBeenCalledTimes(1);
   });
 
+  it('falls back to Web Audio cleanly when running outside Tauri without injected invoke', async () => {
+    const playWebAudio = vi.fn();
+    const service = createAlarmService({ playWebAudio });
+
+    await service.playChime(true);
+
+    expect(playWebAudio).toHaveBeenCalledTimes(1);
+  });
+
   it('does not throw during unlockAudio when audio APIs are missing', () => {
     const service = createAlarmService({
       getAudioContextCtor: () => undefined,

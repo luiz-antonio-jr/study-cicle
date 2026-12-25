@@ -283,17 +283,3 @@ export interface StorageLike {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
-
-export interface TauriCore {
-  invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
-}
-
-export interface TauriGlobal {
-  core?: TauriCore;
-}
-
-declare global {
-  interface Window {
-    __TAURI__?: TauriGlobal;
-  }
-}

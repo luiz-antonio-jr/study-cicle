@@ -5,6 +5,10 @@ import {
   clearState,
   getDefaultState,
   loadState,
+  MAX_COMPLETED_POMODOROS,
+  MAX_ENTITY_ID_LENGTH,
+  MAX_STORED_SUBJECTS,
+  MAX_STUDIED_SECONDS,
   STORAGE_KEY,
   sanitizeConfig,
   sanitizeSubject,
@@ -431,6 +435,49 @@ describe('storage', () => {
       dates: ['2026-12-24', '2026-12-27'],
       excludedDates: ['2026-12-20'],
     });
+  });
+
+  it('truncates subject ids, clamps numeric counters, caps subject count, and deduplicates ids', () => {
+    const oversizedId = 'x'.repeat(MAX_ENTITY_ID_LENGTH + 25);
+    const bounded = sanitizeSubject(
+      {
+        id: oversizedId,
+        name: 'Química',
+        difficulty: 'medium',
+        weight: 2,
+        studiedSeconds: MAX_STUDIED_SECONDS + 10_000,
+        completedPomodoros: MAX_COMPLETED_POMODOROS + 500,
+        color: '#4f46e5',
+      },
+      0,
+    );
+
+    expect(bounded?.id).toHaveLength(MAX_ENTITY_ID_LENGTH);
+    expect(bounded?.studiedSeconds).toBe(MAX_STUDIED_SECONDS);
+    expect(bounded?.completedPomodoros).toBe(MAX_COMPLETED_POMODOROS);
+
+    const overflowSubjects = [
+      { id: 'dup', name: 'A' },
+      { id: 'dup', name: 'B' },
+      ...Array.from({ length: MAX_STORED_SUBJECTS + 15 }, (_, idx) => ({
+        id: `subj-${idx}`,
+        name: `Matéria ${idx}`,
+      })),
+    ];
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'dashboard',
+        weeklyHours: 20,
+        subjects: overflowSubjects,
+      }),
+    });
+
+    const loaded = loadState(storage);
+    expect(loaded.subjects).toHaveLength(MAX_STORED_SUBJECTS);
+    const uniqueIds = new Set(loaded.subjects.map((subject) => subject.id));
+    expect(uniqueIds.size).toBe(MAX_STORED_SUBJECTS);
+    expect(loaded.subjects[0]?.id).toBe('dup');
+    expect(loaded.subjects[1]?.id).not.toBe('dup');
   });
 
   it('handles storage errors gracefully without throwing', () => {

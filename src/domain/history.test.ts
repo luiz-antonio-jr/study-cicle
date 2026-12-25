@@ -23,6 +23,8 @@ import {
   isRestDay,
   isValidDateKey,
   isWeekdayIndex,
+  MAX_SESSION_DURATION_SECONDS,
+  MAX_SESSION_ID_LENGTH,
   MAX_STORED_REST_DATES,
   MAX_STORED_SESSIONS,
   MAX_VALID_YEAR,
@@ -1010,6 +1012,26 @@ describe('rest day configuration helpers', () => {
       '2022-02-01',
     );
     expect(monthAnchor).toBe(getWeekStartKey('2022-02-01'));
+  });
+
+  it('truncates oversized session ids and caps durationSeconds during sanitization', () => {
+    const oversizedId = 's'.repeat(MAX_SESSION_ID_LENGTH + 40);
+    const oversizedSubjectId = 'u'.repeat(MAX_SESSION_ID_LENGTH + 40);
+    const sanitized = sanitizeStudySession(
+      {
+        id: oversizedId,
+        subjectId: oversizedSubjectId,
+        subjectName: 'Matemática',
+        subjectColor: '#4f46e5',
+        durationSeconds: MAX_SESSION_DURATION_SECONDS + 50_000,
+        completedAt: '2026-12-24T14:00:00.000Z',
+      },
+      0,
+    );
+
+    expect(sanitized?.id).toHaveLength(MAX_SESSION_ID_LENGTH);
+    expect(sanitized?.subjectId).toHaveLength(MAX_SESSION_ID_LENGTH);
+    expect(sanitized?.durationSeconds).toBe(MAX_SESSION_DURATION_SECONDS);
   });
 
   it('toggles recurring weekdays with future-only vs all scopes accurately', () => {

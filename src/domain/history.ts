@@ -18,6 +18,8 @@ import type {
 
 export const MAX_STORED_SESSIONS = 2000;
 export const MAX_STORED_REST_DATES = 2000;
+export const MAX_SESSION_DURATION_SECONDS = 86_400;
+export const MAX_SESSION_ID_LENGTH = 64;
 export const MIN_VALID_YEAR = 1970;
 export const MAX_VALID_YEAR = 2100;
 
@@ -422,14 +424,19 @@ export function sanitizeStudySession(raw: unknown, index: number): StudySession 
     return null;
   }
   const rawDuration = Number(record.durationSeconds);
-  const durationSeconds = Number.isFinite(rawDuration) ? Math.floor(rawDuration) : 0;
-  if (durationSeconds <= 0) {
+  const parsedDuration = Number.isFinite(rawDuration) ? Math.floor(rawDuration) : 0;
+  if (parsedDuration <= 0) {
     return null;
   }
+  const durationSeconds = Math.min(MAX_SESSION_DURATION_SECONDS, parsedDuration);
 
-  const rawId = typeof record.id === 'string' ? record.id.trim() : '';
+  const rawId =
+    typeof record.id === 'string' ? record.id.trim().slice(0, MAX_SESSION_ID_LENGTH) : '';
   const id = rawId || `sess-${Date.now()}-${index}`;
-  const rawSubjectId = typeof record.subjectId === 'string' ? record.subjectId.trim() : '';
+  const rawSubjectId =
+    typeof record.subjectId === 'string'
+      ? record.subjectId.trim().slice(0, MAX_SESSION_ID_LENGTH)
+      : '';
   const subjectId = rawSubjectId || `unknown-${index}`;
   const subjectColor =
     typeof record.subjectColor === 'string' && HEX_COLOR_RE.test(record.subjectColor)
