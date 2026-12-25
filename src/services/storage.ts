@@ -21,6 +21,10 @@ import type {
 } from '../domain/types';
 
 export const STORAGE_KEY = 'study-cycle-mvp:v1';
+export const MAX_STORED_SUBJECTS = 100;
+export const MAX_ENTITY_ID_LENGTH = 64;
+export const MAX_STUDIED_SECONDS = 31_536_000;
+export const MAX_COMPLETED_POMODOROS = 100_000;
 
 function isStepName(value: unknown): value is StepName {
   return (
@@ -76,14 +80,21 @@ export function sanitizeSubject(raw: unknown, index: number): Subject | null {
   if (!name) {
     return null;
   }
-  const rawId = typeof record.id === 'string' ? record.id.trim() : '';
+  const rawId =
+    typeof record.id === 'string' ? record.id.trim().slice(0, MAX_ENTITY_ID_LENGTH) : '';
   const id = rawId || `subj-${Date.now()}-${index}`;
   const difficulty = isDifficultyKey(record.difficulty) ? record.difficulty : 'medium';
   const weight = Math.round(clampNumber(record.weight, 1, 5, 1));
   const rawStudied = Number(record.studiedSeconds);
-  const studiedSeconds = Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0));
+  const studiedSeconds = Math.min(
+    MAX_STUDIED_SECONDS,
+    Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0)),
+  );
   const rawPomos = Number(record.completedPomodoros);
-  const completedPomodoros = Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0));
+  const completedPomodoros = Math.min(
+    MAX_COMPLETED_POMODOROS,
+    Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0)),
+  );
   const colorFallback = getNextColor(index);
   const color = normalizeHexColor(record.color, colorFallback);
 
@@ -136,11 +147,20 @@ export function loadState(storage: StorageLike | null = getDefaultStorage()): Ap
     const weeklyHours = clampNumber(record.weeklyHours, 0.5, 168, defaults.weeklyHours);
     const rawSubjects = Array.isArray(record.subjects) ? record.subjects : [];
     const subjects: Subject[] = [];
-    for (let i = 0; i < rawSubjects.length; i += 1) {
+    const usedSubjectIds = new Set<string>();
+    for (let i = 0; i < rawSubjects.length && subjects.length < MAX_STORED_SUBJECTS; i += 1) {
       const sanitized = sanitizeSubject(rawSubjects[i], i);
-      if (sanitized) {
-        subjects.push(sanitized);
+      if (!sanitized) {
+        continue;
       }
+      let uniqueId = sanitized.id;
+      let suffix = i;
+      while (usedSubjectIds.has(uniqueId)) {
+        uniqueId = `${sanitized.id}-${suffix}`;
+        suffix += 1;
+      }
+      usedSubjectIds.add(uniqueId);
+      subjects.push(uniqueId === sanitized.id ? sanitized : { ...sanitized, id: uniqueId });
     }
     const studySessions = sanitizeStudySessions(record.studySessions);
 

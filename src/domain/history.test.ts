@@ -23,6 +23,8 @@ import {
   isRestDay,
   isValidDateKey,
   isWeekdayIndex,
+  MAX_SESSION_DURATION_SECONDS,
+  MAX_SESSION_ID_LENGTH,
   MAX_STORED_REST_DATES,
   MAX_STORED_SESSIONS,
   MAX_VALID_YEAR,
@@ -1010,6 +1012,66 @@ describe('rest day configuration helpers', () => {
       '2022-02-01',
     );
     expect(monthAnchor).toBe(getWeekStartKey('2022-02-01'));
+  });
+
+  it('truncates oversized session ids and caps durationSeconds during sanitization and creation', () => {
+    const oversizedId = 's'.repeat(MAX_SESSION_ID_LENGTH + 40);
+    const oversizedSubjectId = 'u'.repeat(MAX_SESSION_ID_LENGTH + 40);
+    const sanitized = sanitizeStudySession(
+      {
+        id: oversizedId,
+        subjectId: oversizedSubjectId,
+        subjectName: 'Matemática',
+        subjectColor: '#4f46e5',
+        durationSeconds: MAX_SESSION_DURATION_SECONDS + 50_000,
+        completedAt: '2026-12-24T14:00:00.000Z',
+      },
+      0,
+    );
+
+    expect(sanitized?.id).toHaveLength(MAX_SESSION_ID_LENGTH);
+    expect(sanitized?.subjectId).toHaveLength(MAX_SESSION_ID_LENGTH);
+    expect(sanitized?.durationSeconds).toBe(MAX_SESSION_DURATION_SECONDS);
+
+    const created = createStudySession({
+      subjectId: 'math',
+      subjectName: 'Matemática',
+      subjectColor: '#4f46e5',
+      durationSeconds: MAX_SESSION_DURATION_SECONDS + 9_999,
+      mode: 'focus',
+      status: 'overtime',
+      now: new Date(2026, 11, 24, 14, 0, 0),
+    });
+    expect(created?.durationSeconds).toBe(MAX_SESSION_DURATION_SECONDS);
+  });
+
+  it('terminates cleanly and clamps out-of-bounds years in buildMonthlyCalendarGrid', () => {
+    const jan1970 = buildMonthlyCalendarGrid(1970, 1, [], 20, '1970-01-15');
+    expect(jan1970.year).toBe(MIN_VALID_YEAR);
+    expect(jan1970.month).toBe(1);
+    expect(jan1970.weeks).toHaveLength(5);
+    expect(jan1970.weeks[0]?.days[0]?.dateKey).toBe('1969-12-28');
+    expect(jan1970.weeks[0]?.days[0]?.inCurrentMonth).toBe(false);
+    expect(jan1970.weeks[0]?.days[4]?.dateKey).toBe('1970-01-01');
+    expect(jan1970.weeks[0]?.days[4]?.inCurrentMonth).toBe(true);
+
+    const dec2100 = buildMonthlyCalendarGrid(2100, 12, [], 20, '2100-12-15');
+    expect(dec2100.year).toBe(MAX_VALID_YEAR);
+    expect(dec2100.month).toBe(12);
+    expect(dec2100.weeks).toHaveLength(5);
+    expect(dec2100.weeks[4]?.days[6]?.dateKey).toBe('2101-01-01');
+    expect(dec2100.weeks[4]?.days[6]?.inCurrentMonth).toBe(false);
+
+    const belowMin = buildMonthlyCalendarGrid(1969, 12, [], 20, '1970-01-01');
+    expect(belowMin.year).toBe(MIN_VALID_YEAR);
+    expect(belowMin.weeks.length).toBeLessThanOrEqual(6);
+
+    const aboveMax = buildMonthlyCalendarGrid(2101, 1, [], 20, '2100-12-31');
+    expect(aboveMax.year).toBe(MAX_VALID_YEAR);
+    expect(aboveMax.weeks.length).toBeLessThanOrEqual(6);
+
+    expect(getWeekEndKey('1969-12-28')).toBe('1970-01-03');
+    expect(getWeekEndKey('2100-12-26')).toBe('2101-01-01');
   });
 
   it('toggles recurring weekdays with future-only vs all scopes accurately', () => {

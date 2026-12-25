@@ -1,6 +1,8 @@
 import type { ChecklistItem, ChecklistSummary } from './types';
 
 export const CHECKLIST_ITEM_MAX_LENGTH = 160;
+export const MAX_CHECKLIST_ITEMS = 200;
+export const MAX_CHECKLIST_ID_LENGTH = 64;
 
 export function createChecklistItemId(): string {
   return `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -22,7 +24,8 @@ export function sanitizeChecklistItem(raw: unknown, index: number): ChecklistIte
   if (!text) {
     return null;
   }
-  const rawId = typeof record.id === 'string' ? record.id.trim() : '';
+  const rawId =
+    typeof record.id === 'string' ? record.id.trim().slice(0, MAX_CHECKLIST_ID_LENGTH) : '';
   const id = rawId || `chk-${Date.now()}-${index}`;
   const done = typeof record.done === 'boolean' ? record.done : false;
 
@@ -36,7 +39,7 @@ export function sanitizeChecklist(raw: unknown): ChecklistItem[] {
   const items: ChecklistItem[] = [];
   const usedIds = new Set<string>();
 
-  for (let i = 0; i < raw.length; i += 1) {
+  for (let i = 0; i < raw.length && items.length < MAX_CHECKLIST_ITEMS; i += 1) {
     const sanitized = sanitizeChecklistItem(raw[i], i);
     if (!sanitized) {
       continue;
@@ -59,6 +62,9 @@ export function addChecklistItem(
   rawText: string,
   id?: string,
 ): ChecklistItem[] | null {
+  if (items.length >= MAX_CHECKLIST_ITEMS) {
+    return null;
+  }
   const text = normalizeChecklistText(rawText);
   if (!text) {
     return null;

@@ -1425,6 +1425,7 @@ body.is-reordering-subjects * {
 }
 
 .progress-fill {
+  width: 0%;
   height: 100%;
   border-radius: 999px;
   background: var(--primary);

@@ -33,6 +33,6 @@ if [[ "${#matches[@]}" -eq 0 ]]; then
 fi
 
 for file in "${matches[@]}"; do
-  cp -f "$file" "$DEST_DIR/"
+  cp -f -- "$file" "$DEST_DIR/"
   echo "Copiado: $(basename "$file") -> instaladores/windows/"
 done

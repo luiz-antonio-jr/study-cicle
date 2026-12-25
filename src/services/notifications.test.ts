@@ -258,6 +258,16 @@ describe('createNotificationService', () => {
     expect(await serviceReject.requestPermission()).toBe('default');
   });
 
+  it('reports non-desktop runtime and uses web fallback outside Tauri without injected invoke', async () => {
+    const web = createMockNotificationCtor('granted');
+    const service = createNotificationService({ NotificationCtor: web.Ctor });
+
+    expect(service.isDesktopRuntime()).toBe(false);
+    expect(service.getPermissionStatus()).toBe('granted');
+    expect(await service.notify({ title: 'Aviso web', body: 'Sem Tauri' }, true)).toBe(true);
+    expect(web.instances).toHaveLength(1);
+  });
+
   it('returns false when Web Notification constructor throws', async () => {
     class ThrowingNotification implements WebNotificationLike {
       static permission: NotificationPermission = 'granted';

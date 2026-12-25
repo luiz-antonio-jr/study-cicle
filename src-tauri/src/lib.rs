@@ -111,7 +111,10 @@ fn play_native_alarm(cache_dir: Option<std::path::PathBuf>) -> bool {
     };
 
     for player in ["pw-play", "paplay", "aplay"] {
-        let mut cmd = Command::new(security::resolve_unix_binary(player));
+        let Some(bin) = security::resolve_unix_binary(player) else {
+            continue;
+        };
+        let mut cmd = Command::new(bin);
         cmd.arg(&path);
         if security::spawn_and_reap(cmd) {
             return true;

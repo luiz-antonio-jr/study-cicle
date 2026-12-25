@@ -39,7 +39,7 @@ jobs:
           workspaces: "src-tauri -> target"
 
       - name: Instalar tauri-cli v2
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.1" --locked
 
       - name: Gerar instaladores Linux (.deb, .rpm, .AppImage)
         env:
@@ -80,7 +80,7 @@ jobs:
           workspaces: "src-tauri -> target"
 
       - name: Instalar tauri-cli v2
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.1" --locked
 
       - name: Gerar instaladores Windows (.exe NSIS e .msi WiX)
         run: cargo tauri build
@@ -100,6 +100,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Baixar artefatos gerados
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -113,6 +115,11 @@ jobs:
           find release-assets -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp -v {} flat-assets/ \;
           (cd flat-assets && sha256sum -- * > SHA256SUMS.txt)
           ls -lh flat-assets/
+
+      - name: Gerar atestação de proveniência dos instaladores
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'flat-assets/*'
 
       - name: Anexar instaladores na GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2

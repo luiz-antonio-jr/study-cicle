@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STORAGE_KEY } from '../services/storage';
+import { MAX_STORED_SUBJECTS, STORAGE_KEY } from '../services/storage';
 import { type AppController, createApp } from './app';
 
 function loadIndexBodyMarkup(): string {
@@ -3393,5 +3393,61 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#cycle-complete-banner').classList.contains('hidden')).toBe(true);
     expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
     expect(getRequiredElement('#kpi-subject-count').textContent).toBe('0 / 1 concluídas');
+  });
+
+  it('detects duplicate subject names after 80-char truncation and enforces MAX_STORED_SUBJECTS', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 20,
+        subjects: [],
+      }),
+    );
+
+    app = createApp();
+
+    const nameInput = getRequiredElement<HTMLInputElement>('#subject-name-input');
+    const addForm = getRequiredElement<HTMLFormElement>('#subject-form');
+    const errorEl = getRequiredElement('#subject-error');
+
+    const base80 = 'A'.repeat(80);
+    nameInput.value = base80;
+    addForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(errorEl.textContent).toBe('');
+
+    nameInput.value = `${base80}X`;
+    addForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(errorEl.textContent).toContain('Essa matéria já está na sua lista.');
+
+    app.destroy();
+
+    const fullSubjects = Array.from({ length: MAX_STORED_SUBJECTS }, (_, idx) => ({
+      id: `s-${idx}`,
+      name: `Matéria ${idx}`,
+      difficulty: 'medium',
+      weight: 1,
+      studiedSeconds: 0,
+      completedPomodoros: 0,
+      color: '#4f46e5',
+      checklist: [],
+    }));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        step: 'subjects',
+        weeklyHours: 20,
+        subjects: fullSubjects,
+      }),
+    );
+
+    app = createApp();
+    const cappedNameInput = getRequiredElement<HTMLInputElement>('#subject-name-input');
+    const cappedForm = getRequiredElement<HTMLFormElement>('#subject-form');
+    const cappedErrorEl = getRequiredElement('#subject-error');
+
+    cappedNameInput.value = 'Nova Matéria Extra';
+    cappedForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(cappedErrorEl.textContent).toContain(String(MAX_STORED_SUBJECTS));
   });
 });

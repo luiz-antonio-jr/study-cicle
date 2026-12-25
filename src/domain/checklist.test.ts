@@ -5,6 +5,8 @@ import {
   createChecklistItemId,
   formatChecklistProgress,
   getChecklistSummary,
+  MAX_CHECKLIST_ID_LENGTH,
+  MAX_CHECKLIST_ITEMS,
   normalizeChecklistText,
   removeChecklistItem,
   sanitizeChecklist,
@@ -141,6 +143,24 @@ describe('checklist domain helpers', () => {
     expect(removed).toEqual([{ id: 'c2', text: 'B', done: false }]);
     expect(original).toHaveLength(2);
     expect(removeChecklistItem(original, 'missing')).toEqual(original);
+  });
+
+  it('caps checklist length and truncates oversized ids during sanitization', () => {
+    const oversizedId = 'i'.repeat(MAX_CHECKLIST_ID_LENGTH + 30);
+    const single = sanitizeChecklistItem({ id: oversizedId, text: 'Item', done: false }, 0);
+    expect(single?.id).toHaveLength(MAX_CHECKLIST_ID_LENGTH);
+
+    const overflow = Array.from({ length: MAX_CHECKLIST_ITEMS + 25 }, (_, idx) => ({
+      id: `item-${idx}`,
+      text: `Tarefa ${idx}`,
+      done: false,
+    }));
+    const capped = sanitizeChecklist(overflow);
+    expect(capped).toHaveLength(MAX_CHECKLIST_ITEMS);
+    expect(capped[0]?.id).toBe('item-0');
+    expect(capped[capped.length - 1]?.id).toBe(`item-${MAX_CHECKLIST_ITEMS - 1}`);
+
+    expect(addChecklistItem(capped, 'Extra item beyond cap')).toBeNull();
   });
 
   it('computes summary counts and formats progress in Brazilian Portuguese', () => {

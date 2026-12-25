@@ -4,8 +4,13 @@ const MAX_BODY_CHARS: usize = 300;
 const APP_NAME: &str = "Ciclo de Estudos";
 
 pub fn sanitize_notification_text(input: &str, max_chars: usize) -> String {
-    let mut normalized = String::with_capacity(input.len());
-    let mut prev_space = false;
+    if max_chars == 0 {
+        return String::new();
+    }
+
+    let mut normalized = String::with_capacity(input.len().min(max_chars));
+    let mut char_count = 0usize;
+    let mut pending_space = false;
 
     for ch in input.trim().chars() {
         let mapped = if ch.is_control() || ch == '\n' || ch == '\r' || ch == '\t' {
@@ -14,21 +19,33 @@ pub fn sanitize_notification_text(input: &str, max_chars: usize) -> String {
             ch
         };
         if mapped == ' ' {
-            if !prev_space && !normalized.is_empty() {
-                normalized.push(' ');
-                prev_space = true;
+            if !normalized.is_empty() {
+                pending_space = true;
             }
-        } else {
-            normalized.push(mapped);
-            prev_space = false;
+            continue;
+        }
+
+        if pending_space {
+            // Avoid emitting a trailing space if the next character cannot fit within max_chars
+            if char_count + 1 >= max_chars {
+                break;
+            }
+            normalized.push(' ');
+            char_count += 1;
+            pending_space = false;
+        }
+
+        if char_count >= max_chars {
+            break;
+        }
+        normalized.push(mapped);
+        char_count += 1;
+        if char_count >= max_chars {
+            break;
         }
     }
 
     normalized
-        .trim_end()
-        .chars()
-        .take(max_chars)
-        .collect::<String>()
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -101,13 +118,18 @@ fn dispatch_native_notification(title: &str, body: &str) -> bool {
 
     let escaped_body = prepare_linux_notification_body(body);
 
-    let mut notify_cmd = Command::new(crate::security::resolve_unix_binary("notify-send"));
-    notify_cmd.args(["--app-name", APP_NAME, "--", title, &escaped_body]);
-    if crate::security::spawn_and_reap(notify_cmd) {
-        return true;
+    if let Some(notify_bin) = crate::security::resolve_unix_binary("notify-send") {
+        let mut notify_cmd = Command::new(notify_bin);
+        notify_cmd.args(["--app-name", APP_NAME, "--", title, &escaped_body]);
+        if crate::security::spawn_and_reap(notify_cmd) {
+            return true;
+        }
     }
 
-    let mut gdbus_cmd = Command::new(crate::security::resolve_unix_binary("gdbus"));
+    let Some(gdbus_bin) = crate::security::resolve_unix_binary("gdbus") else {
+        return false;
+    };
+    let mut gdbus_cmd = Command::new(gdbus_bin);
     gdbus_cmd.args([
         "call",
         "--session",
@@ -136,7 +158,10 @@ fn dispatch_native_notification(title: &str, body: &str) -> bool {
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    let mut cmd = Command::new(crate::security::resolve_windows_powershell());
+    let Some(powershell_bin) = crate::security::resolve_windows_powershell() else {
+        return false;
+    };
+    let mut cmd = Command::new(powershell_bin);
     cmd.creation_flags(CREATE_NO_WINDOW)
         .args([
             "-NoProfile",
@@ -178,6 +203,15 @@ mod tests {
         assert_eq!(sanitize_notification_text("   \n\t  ", 50), "");
         assert_eq!(sanitize_notification_text("Matemática", 4), "Mate");
         assert_eq!(sanitize_notification_text("Árvore", 3), "Árv");
+        assert_eq!(sanitize_notification_text("Matemática", 0), "");
+    }
+
+    #[test]
+    fn sanitize_notification_text_bounds_oversized_input_without_trailing_space() {
+        let oversized = format!("{}  {}", "A".repeat(10), "B".repeat(10_000));
+        assert_eq!(sanitize_notification_text(&oversized, 10), "AAAAAAAAAA");
+        assert_eq!(sanitize_notification_text(&oversized, 11), "AAAAAAAAAA");
+        assert_eq!(sanitize_notification_text(&oversized, 12), "AAAAAAAAAA B");
     }
 
     #[test]
