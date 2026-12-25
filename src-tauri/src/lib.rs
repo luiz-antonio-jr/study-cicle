@@ -2,23 +2,27 @@ mod notifications;
 mod security;
 mod tray;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use tauri::Manager;
 
 static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
-const IPC_COOLDOWN: Duration = Duration::from_millis(400);
+const ALARM_COOLDOWN: Duration = Duration::from_millis(1000);
+const NOTIFICATION_COOLDOWN: Duration = Duration::from_millis(400);
 
 struct IpcRateLimiters {
     alarm: security::CooldownLimiter,
+    alarm_available: AtomicBool,
     notification: security::CooldownLimiter,
 }
 
 impl Default for IpcRateLimiters {
     fn default() -> Self {
         Self {
-            alarm: security::CooldownLimiter::new(IPC_COOLDOWN),
-            notification: security::CooldownLimiter::new(IPC_COOLDOWN),
+            alarm: security::CooldownLimiter::new(ALARM_COOLDOWN),
+            alarm_available: AtomicBool::new(false),
+            notification: security::CooldownLimiter::new(NOTIFICATION_COOLDOWN),
         }
     }
 }
@@ -152,10 +156,14 @@ fn play_native_alarm(_cache_dir: Option<std::path::PathBuf>) -> bool {
 #[tauri::command]
 fn play_alarm(app: tauri::AppHandle, limiters: tauri::State<'_, IpcRateLimiters>) -> bool {
     if !limiters.alarm.try_acquire() {
-        return false;
+        return limiters.alarm_available.load(Ordering::Relaxed);
     }
     let cache_dir = app.path().app_cache_dir().ok();
-    play_native_alarm(cache_dir)
+    let played = play_native_alarm(cache_dir);
+    if played {
+        limiters.alarm_available.store(true, Ordering::Relaxed);
+    }
+    played
 }
 
 #[tauri::command]
