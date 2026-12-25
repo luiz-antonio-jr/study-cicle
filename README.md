@@ -2,18 +2,34 @@
 
 Aplicação **desktop (Linux e Windows via Tauri v2)** e **web** para planejar seu ciclo semanal de estudos por **dificuldade** e **peso**, com **Pomodoro integrado**, **tema escuro/claro** e salvamento local offline.
 
+![Painel do ciclo semanal](docs/screenshots/dashboard-light.png)
+
+## Capturas de tela
+
+| Meta de horas semanais | Matérias, dificuldade e peso |
+| :---: | :---: |
+| ![Passo 1: meta de horas líquidas semanais e dias de folga](docs/screenshots/hours-step.png) | ![Passo 2: cadastro de matérias com dificuldade, peso e cor](docs/screenshots/subjects-step.png) |
+| **Pomodoro integrado** | **Evolução e calendário de estudos** |
+| ![Cronômetro Pomodoro em modo foco](docs/screenshots/pomodoro.png) | ![Tela de evolução com calendário, sequência e totais semanais](docs/screenshots/evolution.png) |
+| **Tema escuro** | |
+| ![Painel do ciclo no tema escuro](docs/screenshots/dashboard-dark.png) | |
+
 ## Funcionalidades
 
 - **1. Meta de horas líquidas semanais:** defina quantas horas pretende estudar por semana (com atalhos rápidos de `10h` a `40h` e suporte a frações).
 - **2. Matérias, dificuldade e peso:** cadastre suas matérias definindo **dificuldade** (**Fácil**, **Média**, **Difícil**) e **peso/importância** (`1` a `5`) separadamente, com edição rápida inline e prévia ao vivo.
 - **3. Cálculo proporcional exato:** calcula o índice de cada matéria pela fórmula `Índice = Dificuldade × Peso` e distribui os minutos usando o método dos maiores restos (*Largest Remainder Method*), garantindo que a soma feche exatamente com a meta semanal.
-- **4. Painel do Ciclo:** acompanhe a meta semanal, o total estudado, a distribuição visual por matéria e o progresso individual de cada uma.
+- **4. Painel do Ciclo:** acompanhe a meta semanal, o total estudado, a distribuição visual por matéria e o progresso individual de cada uma, com destaque para a **próxima matéria sugerida** e reordenação das matérias por arrastar e soltar.
+- **Tópicos e tarefas por matéria:** checklist editável dentro de cada matéria para acompanhar o conteúdo estudado.
+- **Pesos personalizáveis:** ajuste os multiplicadores de dificuldade e os valores de peso usados no cálculo do ciclo.
+- **Evolução de estudos:** calendário mensal com o tempo estudado por dia, totais por semana, histórico de sessões, **sequência de dias estudados** e **dias de folga** (fixos por dia da semana ou avulsos) que não quebram a sequência.
 - **5. Pomodoro integrado:** ao clicar em **Estudar** em uma matéria, o cronômetro Pomodoro abre com:
   - Modos **Foco**, **Pausa curta** e **Pausa longa**
   - Anel de progresso visual e atualização do título da janela/aba
   - Presets configuráveis (`25/5/15`, `50/10/20` ou valores personalizados)
   - Alarme sonoro ao finalizar o bloco — nativo no desktop (PipeWire/PulseAudio/ALSA no Linux e Win32 no Windows) e via Web Audio API / `<audio>` na web — com botão de ativar/desativar e **Testar alarme** nas configurações
   - Salvamento automático ao concluir um bloco de foco ou salvamento parcial com um clique (**Salvar e sair**)
+  - Notificações do sistema ao finalizar cada bloco (nativas no desktop e via Notification API na web)
 - **Tema escuro / claro:** alterne entre os temas direto pelo cabeçalho; sua preferência fica salva no navegador/app (com detecção automática da preferência do sistema na primeira visita).
 - **Persistência local:** seus dados e progresso ficam salvos automaticamente no `localStorage`.
 
@@ -55,6 +71,13 @@ npm run test:e2e
 # Abrir o modo interativo (UI) ou visualizar o relatório HTML
 npm run test:e2e:ui
 npm run test:e2e:report
+```
+
+### Atualizar as capturas de tela do README
+As imagens em `docs/screenshots/` são geradas automaticamente pelo Playwright com dados de exemplo e data fixa, garantindo resultados reproduzíveis:
+
+```bash
+npm run docs:screenshots
 ```
 
 ---
@@ -153,6 +176,7 @@ npm run preview
   - `ui/` — módulos de DOM, ícones SVG seguros, etapas do fluxo e modal Pomodoro + testes de integração
   - `styles/main.css` — estilos CSS empacotados pelo Vite
 - `playwright.config.ts`, `e2e/` — configuração e suíte de testes E2E com Playwright contra `dist/` via `vite preview`
+- `playwright.screenshots.config.ts`, `e2e/screenshots/` — geração das capturas de tela do README em `docs/screenshots/`
 - `src-tauri/` — projeto desktop Tauri v2 (Linux e Windows) com testes unitários em Rust
   - `tauri.conf.json`, `Cargo.toml`, `build.rs`, `src/main.rs`, `src/lib.rs`, `capabilities/default.json`, `icons/`
 - `assets/app-icon.svg` — ícone vetorial fonte
