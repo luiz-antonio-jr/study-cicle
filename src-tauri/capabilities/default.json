@@ -3,5 +3,8 @@
   "identifier": "default",
   "description": "Permissões mínimas para a janela principal do Ciclo de Estudos (apenas comandos customizados)",
   "windows": ["main"],
-  "permissions": []
+  "permissions": [
+    "allow-play-alarm",
+    "allow-send-notification"
+  ]
 }
