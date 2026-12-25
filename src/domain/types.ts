@@ -194,15 +194,6 @@ export interface MonthlyCalendarGrid {
   monthSessionsCount: number;
 }
 
-export interface TrayPomodoroStatus {
-  isOpen: boolean;
-  isRunning: boolean;
-  isOvertime: boolean;
-  mode: PomodoroMode;
-  clockText: string;
-  subjectName: string | null;
-}
-
 export interface AppState {
   step: StepName;
   weeklyHours: number;
@@ -210,7 +201,6 @@ export interface AppState {
   studySessions: StudySession[];
   restDays: RestDaysConfig;
   theme: ThemePreference;
-  minimizeToTray: boolean;
   pomodoroConfig: PomodoroConfig;
   cycleConfig: CycleConfig;
 }
@@ -298,24 +288,8 @@ export interface TauriCore {
   invoke(command: string, args?: Record<string, unknown>): Promise<unknown>;
 }
 
-export interface TauriEvent<T = unknown> {
-  event: string;
-  id: number;
-  payload: T;
-}
-
-export type TauriUnlistenFn = () => void;
-
-export interface TauriEventApi {
-  listen<T = unknown>(
-    event: string,
-    handler: (event: TauriEvent<T>) => void,
-  ): Promise<TauriUnlistenFn>;
-}
-
 export interface TauriGlobal {
   core?: TauriCore;
-  event?: TauriEventApi;
 }
 
 declare global {

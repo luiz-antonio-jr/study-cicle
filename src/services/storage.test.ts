@@ -34,7 +34,6 @@ describe('storage', () => {
       studySessions: [],
       restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: null,
-      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 25,
         shortBreakMin: 5,
@@ -206,7 +205,6 @@ describe('storage', () => {
       studySessions: [],
       restDays: { weekdays: [], dates: [], excludedDates: [] },
       theme: 'dark',
-      minimizeToTray: true,
       pomodoroConfig: {
         focusMin: 50,
         shortBreakMin: 5,
@@ -307,7 +305,6 @@ describe('storage', () => {
         excludedDates: ['2026-12-27'],
       },
       theme: 'light',
-      minimizeToTray: false,
       pomodoroConfig: {
         focusMin: 30,
         shortBreakMin: 5,
@@ -325,6 +322,26 @@ describe('storage', () => {
     expect(loadState(storage)).toEqual(state);
     expect(clearState(storage)).toBe(true);
     expect(loadState(storage)).toEqual(getDefaultState());
+  });
+
+  it('ignores obsolete minimizeToTray property from legacy persisted state', () => {
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        step: 'hours',
+        weeklyHours: 12,
+        subjects: [],
+        theme: 'light',
+        minimizeToTray: true,
+      }),
+    });
+
+    const loaded = loadState(storage);
+    expect(loaded).toEqual({
+      ...getDefaultState(),
+      weeklyHours: 12,
+      theme: 'light',
+    });
+    expect('minimizeToTray' in loaded).toBe(false);
   });
 
   it('defaults cycleConfig for legacy v1 state and sanitizes malformed cycleConfig fields per field', () => {
