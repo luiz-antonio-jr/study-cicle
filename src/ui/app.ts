@@ -22,7 +22,10 @@ import {
   getRestDaysHistoryAnchorDateKey,
   getStudyStreakSummary,
   getWeekStartKey,
+  MAX_SESSION_DURATION_SECONDS,
   MAX_STORED_SESSIONS,
+  MAX_VALID_YEAR,
+  MIN_VALID_YEAR,
   parseDateKey,
   pinRestDate,
   shiftYearMonth,
@@ -41,7 +44,13 @@ import type {
 } from '../domain/types';
 import type { AlarmService } from '../services/alarm';
 import type { NotificationService } from '../services/notifications';
-import { clearState, getDefaultState, loadState, saveState } from '../services/storage';
+import {
+  clearState,
+  getDefaultState,
+  loadState,
+  MAX_STORED_SUBJECTS,
+  saveState,
+} from '../services/storage';
 import { applyThemeToDocument, resolveTheme, systemPrefersDark } from '../services/theme';
 import {
   type ChecklistCallbacks,
@@ -152,7 +161,10 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     if (!session) {
       return;
     }
-    session.durationSeconds += extra;
+    session.durationSeconds = Math.min(
+      MAX_SESSION_DURATION_SECONDS,
+      session.durationSeconds + extra,
+    );
     session.status = 'overtime';
     session.completedAt = new Date().toISOString();
     persist();
@@ -783,8 +795,18 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       return;
     }
 
+    if (state.subjects.length >= MAX_STORED_SUBJECTS) {
+      showSubjectError(
+        el,
+        `Você atingiu o limite máximo de ${MAX_STORED_SUBJECTS} matérias no ciclo.`,
+      );
+      el.subjectNameInput.focus();
+      return;
+    }
+
+    const normalizedName = trimmed.slice(0, 80);
     const duplicate = state.subjects.some(
-      (subject) => subject.name.toLowerCase() === trimmed.toLowerCase(),
+      (subject) => subject.name.toLowerCase() === normalizedName.toLowerCase(),
     );
     if (duplicate) {
       showSubjectError(el, 'Essa matéria já está na sua lista.');
@@ -795,7 +817,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     showSubjectError(el, '');
     state.subjects.push({
       id: createSubjectId(),
-      name: trimmed.slice(0, 80),
+      name: normalizedName,
       difficulty: isDifficultyKey(difficulty) ? difficulty : 'medium',
       weight: sanitizeWeight(weight),
       studiedSeconds: 0,
@@ -957,12 +979,18 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   bindEvolutionStepEvents(el, signal, {
     onPrevMonth: () => {
       const next = shiftYearMonth(evolutionViewState.year, evolutionViewState.month, -1);
+      if (next.year < MIN_VALID_YEAR || next.year > MAX_VALID_YEAR) {
+        return;
+      }
       evolutionViewState.year = next.year;
       evolutionViewState.month = next.month;
       renderEvolution();
     },
     onNextMonth: () => {
       const next = shiftYearMonth(evolutionViewState.year, evolutionViewState.month, 1);
+      if (next.year < MIN_VALID_YEAR || next.year > MAX_VALID_YEAR) {
+        return;
+      }
       evolutionViewState.year = next.year;
       evolutionViewState.month = next.month;
       renderEvolution();
@@ -994,45 +1022,49 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onPrevDetail: () => {
       if (evolutionViewState.detailMode === 'week') {
         const nextWeekStart = addDaysToDateKey(evolutionViewState.selectedWeekStartKey, -7);
-        evolutionViewState.selectedWeekStartKey = nextWeekStart;
         const parsed = parseDateKey(addDaysToDateKey(nextWeekStart, 3));
-        if (parsed) {
-          evolutionViewState.year = parsed.year;
-          evolutionViewState.month = parsed.month;
+        if (nextWeekStart === evolutionViewState.selectedWeekStartKey || !parsed) {
+          return;
         }
+        evolutionViewState.selectedWeekStartKey = nextWeekStart;
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
         renderEvolution();
         return;
       }
       const nextDateKey = addDaysToDateKey(evolutionViewState.selectedDateKey, -1);
+      const parsed = parseDateKey(nextDateKey);
+      if (nextDateKey === evolutionViewState.selectedDateKey || !parsed) {
+        return;
+      }
       evolutionViewState.selectedDateKey = nextDateKey;
       evolutionViewState.selectedWeekStartKey = getWeekStartKey(nextDateKey);
-      const parsed = parseDateKey(nextDateKey);
-      if (parsed) {
-        evolutionViewState.year = parsed.year;
-        evolutionViewState.month = parsed.month;
-      }
+      evolutionViewState.year = parsed.year;
+      evolutionViewState.month = parsed.month;
       renderEvolution();
     },
     onNextDetail: () => {
       if (evolutionViewState.detailMode === 'week') {
         const nextWeekStart = addDaysToDateKey(evolutionViewState.selectedWeekStartKey, 7);
-        evolutionViewState.selectedWeekStartKey = nextWeekStart;
         const parsed = parseDateKey(addDaysToDateKey(nextWeekStart, 3));
-        if (parsed) {
-          evolutionViewState.year = parsed.year;
-          evolutionViewState.month = parsed.month;
+        if (nextWeekStart === evolutionViewState.selectedWeekStartKey || !parsed) {
+          return;
         }
+        evolutionViewState.selectedWeekStartKey = nextWeekStart;
+        evolutionViewState.year = parsed.year;
+        evolutionViewState.month = parsed.month;
         renderEvolution();
         return;
       }
       const nextDateKey = addDaysToDateKey(evolutionViewState.selectedDateKey, 1);
+      const parsed = parseDateKey(nextDateKey);
+      if (nextDateKey === evolutionViewState.selectedDateKey || !parsed) {
+        return;
+      }
       evolutionViewState.selectedDateKey = nextDateKey;
       evolutionViewState.selectedWeekStartKey = getWeekStartKey(nextDateKey);
-      const parsed = parseDateKey(nextDateKey);
-      if (parsed) {
-        evolutionViewState.year = parsed.year;
-        evolutionViewState.month = parsed.month;
-      }
+      evolutionViewState.year = parsed.year;
+      evolutionViewState.month = parsed.month;
       renderEvolution();
     },
     onChangeScope: (scope) => {

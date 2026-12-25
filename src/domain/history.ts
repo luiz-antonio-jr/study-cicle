@@ -340,6 +340,29 @@ function formatUtcDateKey(date: Date): string {
   return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
 }
 
+function shiftCalendarDateKey(dateKey: string, deltaDays: number): string | null {
+  const match = DATE_KEY_RE.exec(dateKey);
+  if (!match?.[1] || !match[2] || !match[3]) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() + 1 !== month ||
+    probe.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  const shifted = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  return formatUtcDateKey(shifted);
+}
+
 export function addDaysToDateKey(dateKey: string, deltaDays: number): string {
   const parsed = parseDateKey(dateKey);
   if (!parsed) {
@@ -392,10 +415,11 @@ export interface CreateStudySessionParams {
 
 export function createStudySession(params: CreateStudySessionParams): StudySession | null {
   const subjectName = params.subjectName.trim().slice(0, 80);
-  const durationSeconds = Math.floor(Number(params.durationSeconds));
-  if (!subjectName || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+  const rawDuration = Math.floor(Number(params.durationSeconds));
+  if (!subjectName || !Number.isFinite(rawDuration) || rawDuration <= 0) {
     return null;
   }
+  const durationSeconds = Math.min(MAX_SESSION_DURATION_SECONDS, rawDuration);
   const now = params.now ?? new Date();
   const subjectColor = HEX_COLOR_RE.test(params.subjectColor)
     ? params.subjectColor
@@ -573,7 +597,7 @@ export function getWeeklyStudySummary(
   weeklyGoalHours: number,
   dailyMap: Map<string, DailyStudySummary> = getDailyStudyMap(sessions),
 ): WeeklyStudySummary {
-  const weekEndKey = getWeekEndKey(weekStartKey);
+  const weekEndKey = shiftCalendarDateKey(weekStartKey, 6) ?? weekStartKey;
   const goalHours = Number(weeklyGoalHours);
   const goalSeconds =
     Number.isFinite(goalHours) && goalHours > 0 ? Math.round(goalHours * 3600) : 0;
@@ -583,7 +607,10 @@ export function getWeeklyStudySummary(
   let activeDaysCount = 0;
 
   for (let i = 0; i < 7; i += 1) {
-    const dateKey = addDaysToDateKey(weekStartKey, i);
+    const dateKey = shiftCalendarDateKey(weekStartKey, i);
+    if (!dateKey) {
+      continue;
+    }
     const day = dailyMap.get(dateKey);
     if (day && day.totalSeconds > 0) {
       totalSeconds += day.totalSeconds;
@@ -661,25 +688,37 @@ export function buildMonthlyCalendarGrid(
   const dailyTargetSeconds =
     weeklyGoalSeconds > 0 ? weeklyGoalSeconds / plannedStudyDaysPerWeek : 3600;
 
-  const firstDayKey = `${year}-${pad2(month)}-01`;
-  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const lastDayKey = `${year}-${pad2(month)}-${pad2(lastDayOfMonth)}`;
+  const safeYear = Number.isInteger(year)
+    ? Math.min(MAX_VALID_YEAR, Math.max(MIN_VALID_YEAR, year))
+    : MIN_VALID_YEAR;
+  const safeMonth = Number.isInteger(month) ? Math.min(12, Math.max(1, month)) : 1;
 
-  const gridStartKey = getWeekStartKey(firstDayKey);
-  const lastWeekStartKey = getWeekStartKey(lastDayKey);
+  const firstUtc = new Date(Date.UTC(safeYear, safeMonth - 1, 1));
+  const lastDayOfMonth = new Date(Date.UTC(safeYear, safeMonth, 0)).getUTCDate();
+  const lastUtc = new Date(Date.UTC(safeYear, safeMonth - 1, lastDayOfMonth));
+
+  const gridStartMs = Date.UTC(safeYear, safeMonth - 1, 1 - firstUtc.getUTCDay());
+  const lastWeekStartMs = Date.UTC(safeYear, safeMonth - 1, lastDayOfMonth - lastUtc.getUTCDay());
+  const MS_PER_DAY = 86_400_000;
 
   const weeks: CalendarWeekRow[] = [];
   let monthTotalSeconds = 0;
   let monthActiveDays = 0;
   let monthSessionsCount = 0;
 
-  let currentWeekStart = gridStartKey;
-  while (currentWeekStart <= lastWeekStartKey) {
+  // No Gregorian month spans more than 6 Sunday-Saturday calendar rows
+  for (let weekIdx = 0; weekIdx < 6; weekIdx += 1) {
+    const weekStartMs = gridStartMs + weekIdx * 7 * MS_PER_DAY;
+    if (weekStartMs > lastWeekStartMs) {
+      break;
+    }
+    const currentWeekStart = formatUtcDateKey(new Date(weekStartMs));
     const days: CalendarDayCell[] = [];
     for (let offset = 0; offset < 7; offset += 1) {
-      const dateKey = addDaysToDateKey(currentWeekStart, offset);
-      const parsed = parseDateKey(dateKey);
-      const inCurrentMonth = parsed !== null && parsed.year === year && parsed.month === month;
+      const dayUtc = new Date(weekStartMs + offset * MS_PER_DAY);
+      const dateKey = formatUtcDateKey(dayUtc);
+      const inCurrentMonth =
+        dayUtc.getUTCFullYear() === safeYear && dayUtc.getUTCMonth() + 1 === safeMonth;
       const daySummary = dailyMap.get(dateKey);
       const totalSeconds = daySummary?.totalSeconds ?? 0;
       const sessionsCount = daySummary?.sessionsCount ?? 0;
@@ -694,7 +733,7 @@ export function buildMonthlyCalendarGrid(
 
       days.push({
         dateKey,
-        dayOfMonth: parsed?.day ?? 1,
+        dayOfMonth: dayUtc.getUTCDate(),
         inCurrentMonth,
         isToday: dateKey === todayDateKey,
         isRestDay: restDay,
@@ -713,13 +752,11 @@ export function buildMonthlyCalendarGrid(
       days,
       summary,
     });
-
-    currentWeekStart = addDaysToDateKey(currentWeekStart, 7);
   }
 
   return {
-    year,
-    month,
+    year: safeYear,
+    month: safeMonth,
     weeks,
     monthTotalSeconds,
     monthActiveDays,

@@ -159,6 +159,8 @@ describe('checklist domain helpers', () => {
     expect(capped).toHaveLength(MAX_CHECKLIST_ITEMS);
     expect(capped[0]?.id).toBe('item-0');
     expect(capped[capped.length - 1]?.id).toBe(`item-${MAX_CHECKLIST_ITEMS - 1}`);
+
+    expect(addChecklistItem(capped, 'Extra item beyond cap')).toBeNull();
   });
 
   it('computes summary counts and formats progress in Brazilian Portuguese', () => {

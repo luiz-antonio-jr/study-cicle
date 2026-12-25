@@ -62,6 +62,9 @@ export function addChecklistItem(
   rawText: string,
   id?: string,
 ): ChecklistItem[] | null {
+  if (items.length >= MAX_CHECKLIST_ITEMS) {
+    return null;
+  }
   const text = normalizeChecklistText(rawText);
   if (!text) {
     return null;

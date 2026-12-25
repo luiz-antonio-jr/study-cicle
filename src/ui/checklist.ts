@@ -2,6 +2,7 @@ import {
   CHECKLIST_ITEM_MAX_LENGTH,
   formatChecklistProgress,
   getChecklistSummary,
+  MAX_CHECKLIST_ITEMS,
 } from '../domain/checklist';
 import type { ChecklistItem } from '../domain/types';
 import {
@@ -355,7 +356,11 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
     event.preventDefault();
     const added = callbacks.onAdd(subjectId, addInput.value);
     if (!added) {
-      setFieldError(addInput, addError, 'Digite uma tarefa antes de adicionar.');
+      const errorMessage =
+        items.length >= MAX_CHECKLIST_ITEMS && addInput.value.trim().length > 0
+          ? `Você atingiu o limite máximo de ${MAX_CHECKLIST_ITEMS} tarefas nesta matéria.`
+          : 'Digite uma tarefa antes de adicionar.';
+      setFieldError(addInput, addError, errorMessage);
       addInput.focus();
     }
   });

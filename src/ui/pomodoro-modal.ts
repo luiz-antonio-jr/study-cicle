@@ -22,6 +22,7 @@ import {
   type NotificationPermissionStatus,
   type NotificationService,
 } from '../services/notifications';
+import { MAX_COMPLETED_POMODOROS, MAX_STUDIED_SECONDS } from '../services/storage';
 import {
   type ChecklistCallbacks,
   type ChecklistFocusTarget,
@@ -198,12 +199,16 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       return;
     }
     const rawStudied = Number(subject.studiedSeconds);
-    subject.studiedSeconds =
-      Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0)) + Math.floor(seconds);
+    subject.studiedSeconds = Math.min(
+      MAX_STUDIED_SECONDS,
+      Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0)) + Math.floor(seconds),
+    );
     if (completedPomodoro) {
       const rawPomos = Number(subject.completedPomodoros);
-      subject.completedPomodoros =
-        Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0)) + 1;
+      subject.completedPomodoros = Math.min(
+        MAX_COMPLETED_POMODOROS,
+        Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0)) + 1,
+      );
     }
     deps.persist();
     updateSubjectProgress();
