@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' data: blob:">
   <title>Ciclo de Estudos</title>
   <script src="/theme-init.js"></script>
+  <link rel="stylesheet" href="/src/styles/main.css">
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +25,38 @@
       </div>
 
       <div class="header-right">
+        <div class="profile-switcher" id="profile-switcher">
+          <button
+            type="button"
+            class="profile-switcher-btn"
+            id="btn-profile-switcher"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-controls="profile-switcher-menu"
+            title="Alternar ou gerenciar perfis de estudo"
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <span class="profile-switcher-name" id="profile-switcher-name">Ciclo Principal</span>
+            <svg class="profile-switcher-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="profile-switcher-menu hidden" id="profile-switcher-menu" role="menu" aria-label="Perfis de estudo">
+            <div class="profile-switcher-list" id="profile-switcher-list"></div>
+            <div class="profile-switcher-divider" role="separator"></div>
+            <button type="button" class="profile-switcher-manage-btn" id="btn-manage-profiles" role="menuitem">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              <span>Gerenciar perfis...</span>
+            </button>
+          </div>
+        </div>
+
         <nav class="stepper" id="stepper" aria-label="Etapas do ciclo">
           <button type="button" class="step-pill" data-step-nav="hours">
             <span class="step-num">1</span>
@@ -47,8 +80,16 @@
             <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution">Evolução</button>
           </nav>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-header-edit">Editar ciclo</button>
-          <button type="button" class="btn btn-ghost btn-sm btn-danger-text" id="btn-header-reset">Resetar semana</button>
         </div>
+
+        <button type="button" class="header-backup-btn" id="btn-open-backup" aria-label="Abrir backup e mesclagem de dados" title="Exportar ou importar backup (.json)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Backup</span>
+        </button>
 
         <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Ativar tema escuro" aria-pressed="false" title="Ativar tema escuro">
           <svg id="icon-theme-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -361,10 +402,16 @@
 
       <!-- STEP 4: EVOLUTION (CALENDAR, WEEKLY AGGREGATION & HISTORY) -->
       <section class="view-section hidden" id="step-evolution" aria-labelledby="evolution-heading">
-        <div class="dashboard-heading-row">
+        <div class="dashboard-heading-row evo-heading-row">
           <div>
             <h2 id="evolution-heading" class="section-title">Evolução de estudos</h2>
             <p class="section-subtitle">Acompanhe quanto você estudou em cada dia, os totais por semana e o histórico de sessões.</p>
+          </div>
+          <div class="evo-profile-filter-wrap" id="evo-profile-filter-wrap">
+            <label for="evo-profile-filter" class="evo-profile-filter-label">Perfil</label>
+            <select id="evo-profile-filter" class="evo-profile-filter-select" aria-label="Filtrar evolução por perfil de estudo">
+              <option value="all">Todos os perfis</option>
+            </select>
           </div>
         </div>
 
@@ -921,6 +968,106 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btn-cycle-complete-later">Agora não</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-cycle-complete-replan">Editar / replanejar semana</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-cycle-complete-reset">Resetar semana</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE MANAGER MODAL -->
+  <div class="modal-backdrop hidden" id="profile-manager-modal" role="dialog" aria-modal="true" aria-labelledby="profile-manager-title">
+    <div class="confirm-dialog profile-manager-dialog">
+      <div class="cycle-config-header">
+        <div>
+          <h2 id="profile-manager-title" class="cycle-config-title">Perfis de estudo</h2>
+          <p class="cycle-config-subtitle">
+            Crie ciclos independentes (ex.: Concurso, Faculdade, Certificação). O histórico na Evolução e os dias de folga continuam unificados.
+          </p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-profile-manager" aria-label="Fechar gerenciador de perfis" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="create-profile-form" class="create-profile-form" novalidate>
+        <input
+          type="text"
+          id="new-profile-name-input"
+          class="text-input"
+          placeholder="Ex.: Concurso A, Faculdade, Certificação..."
+          maxlength="60"
+          autocomplete="off"
+          aria-label="Nome do novo perfil de estudos"
+        >
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-create-profile">Criar perfil</button>
+      </form>
+      <p class="error-text hidden" id="profile-manager-error" role="alert"></p>
+      <p class="status-text hidden" id="profile-manager-status" role="status" aria-live="polite"></p>
+
+      <div class="profile-manager-list" id="profile-manager-list" role="list" aria-label="Lista de perfis cadastrados"></div>
+
+      <div class="confirm-modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-done-profile-manager">Concluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BACKUP & MERGE MODAL -->
+  <div class="modal-backdrop hidden" id="backup-modal" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="confirm-dialog backup-modal-dialog">
+      <div class="cycle-config-header">
+        <div>
+          <h2 id="backup-modal-title" class="cycle-config-title">Backup e mesclagem (JSON)</h2>
+          <p class="cycle-config-subtitle">
+            Exporte todos os seus dados ou importe um backup de outro dispositivo. A importação <strong>sempre mescla</strong> usando IDs únicos, sem sobrescrever nem duplicar seus estudos.
+          </p>
+        </div>
+        <button type="button" class="icon-btn" id="btn-close-backup" aria-label="Fechar janela de backup" title="Fechar">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="backup-actions-grid">
+        <div class="backup-action-card">
+          <h3 class="backup-action-title">Exportar backup completo</h3>
+          <p class="backup-action-desc">
+            Gera um arquivo <code>.json</code> com todos os perfis, matérias, checklists, histórico de sessões, dias de folga e configurações.
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-export-backup">Exportar backup (.json)</button>
+        </div>
+
+        <div class="backup-action-card">
+          <h3 class="backup-action-title">Importar e mesclar</h3>
+          <p class="backup-action-desc">
+            Selecione um backup salvo (ex.: do Linux ou Windows). Você verá uma prévia antes de confirmar a mesclagem.
+          </p>
+          <input type="file" id="backup-file-input" class="visually-hidden" accept=".json,application/json">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-import-backup">Selecionar arquivo (.json)</button>
+        </div>
+      </div>
+
+      <p class="error-text hidden" id="backup-error" role="alert"></p>
+      <p class="status-text hidden" id="backup-status" role="status" aria-live="polite"></p>
+
+      <div class="backup-merge-preview hidden" id="backup-merge-preview" role="region" aria-label="Prévia da mesclagem de backup">
+        <h3 class="backup-preview-title">Prévia da mesclagem</h3>
+        <p class="backup-preview-meta" id="backup-preview-meta"></p>
+        <ul class="confirm-list backup-preview-list" id="backup-preview-list"></ul>
+        <p class="helper-text">
+          Itens com o mesmo ID não serão duplicados. Em edições conflitantes, prevalece a versão mais recente.
+        </p>
+        <div class="backup-preview-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-backup-merge">Cancelar</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-confirm-backup-merge">Confirmar e mesclar</button>
+        </div>
+      </div>
+
+      <div class="confirm-modal-footer">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-done-backup">Fechar</button>
       </div>
     </div>
   </div>

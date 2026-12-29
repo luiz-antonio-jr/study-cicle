@@ -1,3 +1,4 @@
+import { createEntityId, EPOCH_ISO, normalizeIsoTimestamp } from './ids';
 import type { ChecklistItem, ChecklistSummary } from './types';
 
 export const CHECKLIST_ITEM_MAX_LENGTH = 160;
@@ -5,7 +6,7 @@ export const MAX_CHECKLIST_ITEMS = 200;
 export const MAX_CHECKLIST_ID_LENGTH = 64;
 
 export function createChecklistItemId(): string {
-  return `chk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return createEntityId('chk');
 }
 
 export function normalizeChecklistText(raw: string): string {
@@ -28,8 +29,9 @@ export function sanitizeChecklistItem(raw: unknown, index: number): ChecklistIte
     typeof record.id === 'string' ? record.id.trim().slice(0, MAX_CHECKLIST_ID_LENGTH) : '';
   const id = rawId || `chk-${Date.now()}-${index}`;
   const done = typeof record.done === 'boolean' ? record.done : false;
+  const updatedAt = normalizeIsoTimestamp(record.updatedAt, EPOCH_ISO);
 
-  return { id, text, done };
+  return { id, text, done, updatedAt };
 }
 
 export function sanitizeChecklist(raw: unknown): ChecklistItem[] {
@@ -61,6 +63,7 @@ export function addChecklistItem(
   items: readonly ChecklistItem[],
   rawText: string,
   id?: string,
+  nowIso: string = new Date().toISOString(),
 ): ChecklistItem[] | null {
   if (items.length >= MAX_CHECKLIST_ITEMS) {
     return null;
@@ -75,6 +78,7 @@ export function addChecklistItem(
       id: id ?? createChecklistItemId(),
       text,
       done: false,
+      updatedAt: normalizeIsoTimestamp(nowIso),
     },
   ];
 }
@@ -82,14 +86,19 @@ export function addChecklistItem(
 export function toggleChecklistItem(
   items: readonly ChecklistItem[],
   itemId: string,
+  nowIso: string = new Date().toISOString(),
 ): ChecklistItem[] {
-  return items.map((item) => (item.id === itemId ? { ...item, done: !item.done } : item));
+  const updatedAt = normalizeIsoTimestamp(nowIso);
+  return items.map((item) =>
+    item.id === itemId ? { ...item, done: !item.done, updatedAt } : item,
+  );
 }
 
 export function updateChecklistItemText(
   items: readonly ChecklistItem[],
   itemId: string,
   rawText: string,
+  nowIso: string = new Date().toISOString(),
 ): ChecklistItem[] | null {
   const text = normalizeChecklistText(rawText);
   if (!text) {
@@ -99,7 +108,8 @@ export function updateChecklistItemText(
   if (!exists) {
     return null;
   }
-  return items.map((item) => (item.id === itemId ? { ...item, text } : item));
+  const updatedAt = normalizeIsoTimestamp(nowIso);
+  return items.map((item) => (item.id === itemId ? { ...item, text, updatedAt } : item));
 }
 
 export function removeChecklistItem(

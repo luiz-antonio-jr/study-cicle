@@ -14,6 +14,7 @@ import {
   toggleChecklistItem,
   updateChecklistItemText,
 } from './checklist';
+import { EPOCH_ISO } from './ids';
 import type { ChecklistItem } from './types';
 
 function makeItem(
@@ -21,6 +22,7 @@ function makeItem(
 ): ChecklistItem {
   return {
     done: false,
+    updatedAt: EPOCH_ISO,
     ...overrides,
   };
 }
@@ -51,7 +53,12 @@ describe('checklist domain helpers', () => {
       { id: '  item-1  ', text: '  Revisar aula 2  ', done: true },
       0,
     );
-    expect(valid).toEqual({ id: 'item-1', text: 'Revisar aula 2', done: true });
+    expect(valid).toEqual({
+      id: 'item-1',
+      text: 'Revisar aula 2',
+      done: true,
+      updatedAt: EPOCH_ISO,
+    });
 
     const fallback = sanitizeChecklistItem(
       { id: '   ', text: 'Lista de exercícios', done: 'yes' },
@@ -92,10 +99,10 @@ describe('checklist domain helpers', () => {
     const original: ChecklistItem[] = [makeItem({ id: 'c1', text: 'Aula 1' })];
     expect(addChecklistItem(original, '   ')).toBeNull();
 
-    const next = addChecklistItem(original, '  Aula 2  ', 'c2');
+    const next = addChecklistItem(original, '  Aula 2  ', 'c2', '2026-01-01T12:00:00.000Z');
     expect(next).toEqual([
-      { id: 'c1', text: 'Aula 1', done: false },
-      { id: 'c2', text: 'Aula 2', done: false },
+      { id: 'c1', text: 'Aula 1', done: false, updatedAt: EPOCH_ISO },
+      { id: 'c2', text: 'Aula 2', done: false, updatedAt: '2026-01-01T12:00:00.000Z' },
     ]);
     expect(original).toHaveLength(1);
     expect(next).not.toBe(original);
@@ -107,10 +114,10 @@ describe('checklist domain helpers', () => {
       makeItem({ id: 'c2', text: 'Tópico 2', done: true }),
     ];
 
-    const toggled = toggleChecklistItem(original, 'c1');
+    const toggled = toggleChecklistItem(original, 'c1', '2026-01-02T00:00:00.000Z');
     expect(toggled).toEqual([
-      { id: 'c1', text: 'Tópico 1', done: true },
-      { id: 'c2', text: 'Tópico 2', done: true },
+      { id: 'c1', text: 'Tópico 1', done: true, updatedAt: '2026-01-02T00:00:00.000Z' },
+      { id: 'c2', text: 'Tópico 2', done: true, updatedAt: EPOCH_ISO },
     ]);
     expect(original[0]?.done).toBe(false);
 
@@ -128,10 +135,20 @@ describe('checklist domain helpers', () => {
     expect(updateChecklistItemText(original, 'c1', '   ')).toBeNull();
     expect(updateChecklistItemText(original, 'missing', 'Novo texto')).toBeNull();
 
-    const updated = updateChecklistItemText(original, 'c1', '  Capítulo 1 (revisão)  ');
+    const updated = updateChecklistItemText(
+      original,
+      'c1',
+      '  Capítulo 1 (revisão)  ',
+      '2026-01-03T00:00:00.000Z',
+    );
     expect(updated).toEqual([
-      { id: 'c1', text: 'Capítulo 1 (revisão)', done: false },
-      { id: 'c2', text: 'Capítulo 2', done: true },
+      {
+        id: 'c1',
+        text: 'Capítulo 1 (revisão)',
+        done: false,
+        updatedAt: '2026-01-03T00:00:00.000Z',
+      },
+      { id: 'c2', text: 'Capítulo 2', done: true, updatedAt: EPOCH_ISO },
     ]);
     expect(original[0]?.text).toBe('Capítulo 1');
   });
@@ -140,7 +157,7 @@ describe('checklist domain helpers', () => {
     const original = [makeItem({ id: 'c1', text: 'A' }), makeItem({ id: 'c2', text: 'B' })];
 
     const removed = removeChecklistItem(original, 'c1');
-    expect(removed).toEqual([{ id: 'c2', text: 'B', done: false }]);
+    expect(removed).toEqual([{ id: 'c2', text: 'B', done: false, updatedAt: EPOCH_ISO }]);
     expect(original).toHaveLength(2);
     expect(removeChecklistItem(original, 'missing')).toEqual(original);
   });

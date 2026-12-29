@@ -32,6 +32,7 @@ import {
   validateCycleConfigInput,
   WEIGHT_OPTIONS,
 } from './cycle';
+import { EPOCH_ISO } from './ids';
 import type { CalculatedSubject, CycleConfig, Subject } from './types';
 
 function makeSubject(overrides: Partial<Subject> & Pick<Subject, 'id' | 'name'>): Subject {
@@ -42,6 +43,7 @@ function makeSubject(overrides: Partial<Subject> & Pick<Subject, 'id' | 'name'>)
     completedPomodoros: 0,
     color: '#4f46e5',
     checklist: [],
+    updatedAt: EPOCH_ISO,
     ...overrides,
   };
 }
@@ -362,9 +364,9 @@ describe('calculateCycle', () => {
 
   it('propagates subject checklist and computes checklistSummary', () => {
     const checklist = [
-      { id: 'c1', text: 'Aula 1', done: true },
-      { id: 'c2', text: 'Exercícios', done: false },
-      { id: 'c3', text: 'Revisão', done: true },
+      { id: 'c1', text: 'Aula 1', done: true, updatedAt: EPOCH_ISO },
+      { id: 'c2', text: 'Exercícios', done: false, updatedAt: EPOCH_ISO },
+      { id: 'c3', text: 'Revisão', done: true, updatedAt: EPOCH_ISO },
     ];
     const result = calculateCycle(2, [
       makeSubject({ id: 'a', name: 'A', difficulty: 'medium', weight: 1, checklist }),

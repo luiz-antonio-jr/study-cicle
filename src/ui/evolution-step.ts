@@ -23,6 +23,12 @@ import {
   isRestDay,
   isWeekdayIndex,
 } from '../domain/history';
+import {
+  ALL_PROFILES_FILTER,
+  buildAllSubjectsMap,
+  getSessionsForProfileFilter,
+  getWeeklyHoursForProfileFilter,
+} from '../domain/profiles';
 import type { AppState, ChartViewMode, Subject, WeekdayIndex } from '../domain/types';
 import { createSubjectChartElement } from './charts';
 import type { AppElements } from './dom';
@@ -40,6 +46,7 @@ export interface EvolutionViewState {
   selectedDateKey: string;
   selectedWeekStartKey: string;
   scope: EvolutionScope;
+  profileFilter: string;
   dayChartMode: ChartViewMode;
   periodChartMode: ChartViewMode;
 }
@@ -56,6 +63,7 @@ export interface EvolutionCallbacks {
   onPrevDetail(): void;
   onNextDetail(): void;
   onChangeScope(scope: EvolutionScope): void;
+  onChangeProfileFilter(profileFilter: string): void;
   onChangeDayChartMode(mode: ChartViewMode): void;
   onChangePeriodChartMode(mode: ChartViewMode): void;
   onBackToDashboard(): void;
@@ -105,25 +113,76 @@ export function renderEvolutionStep(
   callbacks: Pick<EvolutionCallbacks, 'onSelectDay' | 'onSelectWeek'>,
   todayDateKey: string,
 ): void {
-  const subjectsById = new Map(state.subjects.map((subject) => [subject.id, subject]));
-  const dailyMap = getDailyStudyMap(state.studySessions);
+  // Populate profile filter select with active profiles + any deleted profiles with sessions
+  const knownProfileIds = new Set(state.profiles.map((p) => p.id));
+  const deletedProfiles = new Map<string, string>();
+  for (const session of state.studySessions) {
+    if (session.profileId && !knownProfileIds.has(session.profileId)) {
+      if (!deletedProfiles.has(session.profileId)) {
+        deletedProfiles.set(
+          session.profileId,
+          session.profileName ? `${session.profileName} (excluído)` : 'Perfil excluído',
+        );
+      }
+    }
+  }
+  const activeFilterValid =
+    viewState.profileFilter === ALL_PROFILES_FILTER ||
+    knownProfileIds.has(viewState.profileFilter) ||
+    deletedProfiles.has(viewState.profileFilter);
+  const resolvedFilter = activeFilterValid ? viewState.profileFilter : ALL_PROFILES_FILTER;
+  if (viewState.profileFilter !== resolvedFilter) {
+    viewState.profileFilter = resolvedFilter;
+  }
+
+  el.evoProfileFilter.textContent = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = ALL_PROFILES_FILTER;
+  allOpt.textContent = 'Todos os perfis';
+  el.evoProfileFilter.appendChild(allOpt);
+  for (const profile of state.profiles) {
+    const opt = document.createElement('option');
+    opt.value = profile.id;
+    opt.textContent = profile.name;
+    el.evoProfileFilter.appendChild(opt);
+  }
+  for (const [id, label] of deletedProfiles) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = label;
+    el.evoProfileFilter.appendChild(opt);
+  }
+  el.evoProfileFilter.value = resolvedFilter;
+
+  const filteredSessions = getSessionsForProfileFilter(state.studySessions, resolvedFilter);
+  const effectiveWeeklyHours = getWeeklyHoursForProfileFilter(state.profiles, resolvedFilter);
+  const profileNamesById = new Map<string, string>();
+  for (const profile of state.profiles) {
+    profileNamesById.set(profile.id, profile.name);
+  }
+  const showProfileBadge =
+    resolvedFilter === ALL_PROFILES_FILTER &&
+    (state.profiles.length > 1 || deletedProfiles.size > 0);
+
+  const subjectsById = buildAllSubjectsMap(state.profiles);
+  const dailyMap = getDailyStudyMap(filteredSessions);
   const currentWeekStart = getWeekStartKey(todayDateKey);
   const selectedWeekStart = viewState.selectedWeekStartKey;
   const currentWeekSummary = getWeeklyStudySummary(
-    state.studySessions,
+    filteredSessions,
     currentWeekStart,
-    state.weeklyHours,
+    effectiveWeeklyHours,
     dailyMap,
   );
   const todaySummary = dailyMap.get(todayDateKey);
   const todaySeconds = todaySummary?.totalSeconds ?? 0;
   const todaySessionsCount = todaySummary?.sessionsCount ?? 0;
-  const streak = getStudyStreakSummary(state.studySessions, todayDateKey, state.restDays);
+  const streak = getStudyStreakSummary(filteredSessions, todayDateKey, state.restDays);
   const grid = buildMonthlyCalendarGrid(
     viewState.year,
     viewState.month,
-    state.studySessions,
-    state.weeklyHours,
+    filteredSessions,
+    effectiveWeeklyHours,
     todayDateKey,
     state.restDays,
   );
@@ -338,7 +397,7 @@ export function renderEvolutionStep(
     el.evoDayRestBar.classList.add('hidden');
     const weekEndKey = getWeekEndKey(selectedWeekStart);
     const weekRangeLabel = formatWeekRange(selectedWeekStart, weekEndKey);
-    const weekItems = getSubjectHistoryTotals(state.studySessions, {
+    const weekItems = getSubjectHistoryTotals(filteredSessions, {
       weekStartKey: selectedWeekStart,
     });
     const weekTotalSeconds = weekItems.reduce((sum, item) => sum + item.totalSeconds, 0);
@@ -374,7 +433,7 @@ export function renderEvolutionStep(
         }),
       );
 
-      const weekSessions = getSessionsForWeek(state.studySessions, selectedWeekStart);
+      const weekSessions = getSessionsForWeek(filteredSessions, selectedWeekStart);
       if (weekSessions.length > 0) {
         const subLabel = document.createElement('h4');
         subLabel.className = 'evo-section-label';
@@ -505,7 +564,7 @@ export function renderEvolutionStep(
         }),
       );
 
-      const daySessions = getRecentSessions(state.studySessions, 50, viewState.selectedDateKey);
+      const daySessions = getRecentSessions(filteredSessions, 50, viewState.selectedDateKey);
       if (daySessions.length > 0) {
         const subLabel = document.createElement('h4');
         subLabel.className = 'evo-section-label';
@@ -569,7 +628,7 @@ export function renderEvolutionStep(
       : viewState.scope === 'month'
         ? { yearMonth: { year: viewState.year, month: viewState.month } }
         : undefined;
-  const scopedTotals = getSubjectHistoryTotals(state.studySessions, filter);
+  const scopedTotals = getSubjectHistoryTotals(filteredSessions, filter);
   const periodTotalSeconds = scopedTotals.reduce((sum, item) => sum + item.totalSeconds, 0);
 
   if (viewState.scope === 'week') {
@@ -611,7 +670,7 @@ export function renderEvolutionStep(
   }
 
   // Recent sessions (latest 15 across history)
-  const recent = getRecentSessions(state.studySessions, 15);
+  const recent = getRecentSessions(filteredSessions, 15);
   el.evoRecentSessions.textContent = '';
   if (recent.length === 0) {
     el.evoRecentSessions.appendChild(
@@ -641,6 +700,14 @@ export function renderEvolutionStep(
       metaEl.textContent = `${formatDateKeyShort(session.dateKey)} ${formatTimeFromIso(session.completedAt)}`;
       left.appendChild(dot);
       left.appendChild(nameEl);
+      if (showProfileBadge) {
+        const badgeLabel =
+          profileNamesById.get(session.profileId) ?? (session.profileName || 'Perfil excluído');
+        const profileBadge = document.createElement('span');
+        profileBadge.className = 'evo-session-profile-badge';
+        profileBadge.textContent = badgeLabel;
+        left.appendChild(profileBadge);
+      }
       left.appendChild(metaEl);
 
       const right = document.createElement('div');
@@ -728,6 +795,14 @@ export function bindEvolutionStepEvents(
       { signal },
     );
   }
+
+  el.evoProfileFilter.addEventListener(
+    'change',
+    () => {
+      callbacks.onChangeProfileFilter(el.evoProfileFilter.value || ALL_PROFILES_FILTER);
+    },
+    { signal },
+  );
 
   el.btnEvoBackDashboard.addEventListener('click', callbacks.onBackToDashboard, { signal });
   el.btnWipeAllData.addEventListener('click', callbacks.onRequestWipeAllData, { signal });

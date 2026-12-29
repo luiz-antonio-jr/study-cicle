@@ -9,11 +9,13 @@ use tauri::Manager;
 static ALARM_WAV: OnceLock<Vec<u8>> = OnceLock::new();
 const ALARM_COOLDOWN: Duration = Duration::from_millis(1000);
 const NOTIFICATION_COOLDOWN: Duration = Duration::from_millis(400);
+const BACKUP_COOLDOWN: Duration = Duration::from_millis(500);
 
 struct IpcRateLimiters {
     alarm: security::CooldownLimiter,
     alarm_available: AtomicBool,
     notification: security::CooldownLimiter,
+    backup: security::CooldownLimiter,
 }
 
 impl Default for IpcRateLimiters {
@@ -22,6 +24,7 @@ impl Default for IpcRateLimiters {
             alarm: security::CooldownLimiter::new(ALARM_COOLDOWN),
             alarm_available: AtomicBool::new(false),
             notification: security::CooldownLimiter::new(NOTIFICATION_COOLDOWN),
+            backup: security::CooldownLimiter::new(BACKUP_COOLDOWN),
         }
     }
 }
@@ -180,11 +183,36 @@ fn send_notification(
     notifications::send_native_notification(&title, &body)
 }
 
+#[tauri::command]
+fn save_backup_file(
+    app: tauri::AppHandle,
+    limiters: tauri::State<'_, IpcRateLimiters>,
+    filename: String,
+    content: String,
+) -> Result<String, String> {
+    if !limiters.backup.try_acquire() {
+        return Err("Aguarde um instante antes de exportar outro backup.".to_string());
+    }
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .map_err(|_| "Não foi possível localizar a pasta de Downloads do sistema.".to_string())?;
+    let path = security::write_unique_backup_file(&dir, &filename, &content)?;
+    path.to_str()
+        .map(|s| s.to_string())
+        .ok_or_else(|| "Caminho do arquivo de backup inválido.".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(IpcRateLimiters::default())
-        .invoke_handler(tauri::generate_handler![play_alarm, send_notification])
+        .invoke_handler(tauri::generate_handler![
+            play_alarm,
+            send_notification,
+            save_backup_file
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Ciclo de Estudos");
 }

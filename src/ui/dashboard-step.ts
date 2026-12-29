@@ -5,6 +5,7 @@ import {
 } from '../domain/cycle';
 import { formatDurationSeconds, formatMinutes, formatMultiplierValue } from '../domain/formatters';
 import { getStudyStreakSummary } from '../domain/history';
+import { getActiveProfile } from '../domain/profiles';
 import type { AppState, ReorderDirection } from '../domain/types';
 import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
 import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
@@ -47,11 +48,12 @@ export function renderDashboardStep(
   options: DashboardRenderOptions,
   todayDateKey: string,
 ): void {
+  const activeProfile = getActiveProfile(state);
   const calc = calculateCycle(
-    state.weeklyHours,
-    state.subjects,
+    activeProfile.weeklyHours,
+    activeProfile.subjects,
     state.pomodoroConfig.focusMin,
-    state.cycleConfig,
+    activeProfile.cycleConfig,
   );
   const totalGoalSeconds = calc.totalMinutes * 60;
   let totalStudiedSeconds = 0;

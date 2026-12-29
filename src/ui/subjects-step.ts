@@ -8,6 +8,7 @@ import {
   WEIGHT_OPTIONS,
 } from '../domain/cycle';
 import { formatMinutes, formatMultiplierValue } from '../domain/formatters';
+import { getActiveProfile } from '../domain/profiles';
 import type { AppState, DifficultyKey, ReorderDirection } from '../domain/types';
 import {
   createSubjectColorTray,
@@ -65,21 +66,22 @@ export function renderSubjectsStep(
   state: AppState,
   options: SubjectsRenderOptions,
 ): void {
+  const activeProfile = getActiveProfile(state);
   const calc = calculateCycle(
-    state.weeklyHours,
-    state.subjects,
+    activeProfile.weeklyHours,
+    activeProfile.subjects,
     state.pomodoroConfig.focusMin,
-    state.cycleConfig,
+    activeProfile.cycleConfig,
   );
   el.setupHoursDisplay.textContent = formatMinutes(calc.totalMinutes);
-  el.setupSubjectCount.textContent = String(state.subjects.length);
+  el.setupSubjectCount.textContent = String(activeProfile.subjects.length);
 
   // Sync difficulty button titles with active multipliers
   for (const btn of el.addDifficultyButtons) {
     const key = btn.getAttribute('data-difficulty');
     if (isDifficultyKey(key)) {
       const info = DIFFICULTIES[key];
-      const factor = state.cycleConfig.difficultyMultipliers[key];
+      const factor = activeProfile.cycleConfig.difficultyMultipliers[key];
       btn.title = `${info.label} (×${formatMultiplierValue(factor)})`;
     }
   }
@@ -87,7 +89,7 @@ export function renderSubjectsStep(
   // Sync add-form weight button labels with active weight values
   for (const btn of el.addWeightButtons) {
     const slot = sanitizeWeight(btn.getAttribute('data-weight'));
-    const valueLabel = formatMultiplierValue(getWeightFactor(slot, state.cycleConfig));
+    const valueLabel = formatMultiplierValue(getWeightFactor(slot, activeProfile.cycleConfig));
     btn.textContent = valueLabel;
     btn.setAttribute('aria-label', `${valueLabel} (nível de peso ${slot})`);
     btn.title = `Peso ${slot}: ${valueLabel}`;
@@ -96,10 +98,12 @@ export function renderSubjectsStep(
   renderAddColorPicker(el.addColorControl, options.selectedAddColor, options.onSelectAddColor);
 
   el.setupTotalPreview.textContent =
-    state.subjects.length > 0 ? `Total distribuído: ${formatMinutes(calc.totalMinutes)}` : '';
+    activeProfile.subjects.length > 0
+      ? `Total distribuído: ${formatMinutes(calc.totalMinutes)}`
+      : '';
 
-  el.setupSubjectsEmpty.classList.toggle('hidden', state.subjects.length > 0);
-  el.btnGoDashboard.disabled = state.subjects.length === 0;
+  el.setupSubjectsEmpty.classList.toggle('hidden', activeProfile.subjects.length > 0);
+  el.btnGoDashboard.disabled = activeProfile.subjects.length === 0;
 
   el.setupSubjectsList.textContent = '';
   const totalItems = calc.items.length;
@@ -153,7 +157,7 @@ export function renderSubjectsStep(
 
     for (const diffKey of DIFFICULTY_ORDER) {
       const diffInfo = DIFFICULTIES[diffKey];
-      const factor = state.cycleConfig.difficultyMultipliers[diffKey];
+      const factor = activeProfile.cycleConfig.difficultyMultipliers[diffKey];
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `inline-diff-btn${item.difficulty === diffKey ? ' active' : ''}`;
@@ -178,7 +182,9 @@ export function renderSubjectsStep(
     weightGroup.appendChild(weightLabel);
 
     for (const weightSlot of WEIGHT_OPTIONS) {
-      const valueLabel = formatMultiplierValue(getWeightFactor(weightSlot, state.cycleConfig));
+      const valueLabel = formatMultiplierValue(
+        getWeightFactor(weightSlot, activeProfile.cycleConfig),
+      );
       const wBtn = document.createElement('button');
       wBtn.type = 'button';
       wBtn.className = `inline-weight-btn${item.weight === weightSlot ? ' active' : ''}`;

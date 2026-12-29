@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getDefaultCycleConfig } from '../domain/cycle';
+import { EPOCH_ISO } from '../domain/ids';
+import { DEFAULT_PROFILE_NAME } from '../domain/profiles';
 import type { AppState, StorageLike } from '../domain/types';
 import {
   clearState,
@@ -29,32 +31,43 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 }
 
 describe('storage', () => {
-  it('keeps backwards-compatible v1 storage key and default state shape', () => {
+  it('keeps backwards-compatible v1 storage key and produces a valid pristine v2 default state', () => {
     expect(STORAGE_KEY).toBe('study-cycle-mvp:v1');
-    expect(getDefaultState()).toEqual({
-      step: 'hours',
-      weeklyHours: 20,
-      subjects: [],
-      studySessions: [],
-      restDays: { weekdays: [], dates: [], excludedDates: [] },
-      theme: null,
-      pomodoroConfig: {
-        focusMin: 25,
-        shortBreakMin: 5,
-        longBreakMin: 15,
-        soundEnabled: true,
-        notificationsEnabled: true,
-      },
-      cycleConfig: getDefaultCycleConfig(),
+    const defaults = getDefaultState();
+    expect(defaults.schemaVersion).toBe(2);
+    expect(defaults.step).toBe('hours');
+    expect(defaults.profiles).toHaveLength(1);
+    expect(defaults.activeProfileId).toBe(defaults.profiles[0]?.id);
+    expect(defaults.profiles[0]?.name).toBe(DEFAULT_PROFILE_NAME);
+    expect(defaults.profiles[0]?.weeklyHours).toBe(20);
+    expect(defaults.profiles[0]?.subjects).toEqual([]);
+    expect(defaults.profiles[0]?.cycleConfig).toEqual(getDefaultCycleConfig());
+    expect(defaults.profiles[0]?.isPristine).toBe(true);
+    expect(defaults.studySessions).toEqual([]);
+    expect(defaults.restDays).toEqual({ weekdays: [], dates: [], excludedDates: [] });
+    expect(defaults.theme).toBeNull();
+    expect(defaults.pomodoroConfig).toEqual({
+      focusMin: 25,
+      shortBreakMin: 5,
+      longBreakMin: 15,
+      soundEnabled: true,
+      notificationsEnabled: true,
     });
+    expect(defaults.tombstones).toEqual({ profiles: [], subjects: [], checklistItems: [] });
   });
 
-  it('returns defaults when storage is empty or contains invalid JSON', () => {
-    expect(loadState(createMemoryStorage())).toEqual(getDefaultState());
-    expect(loadState(createMemoryStorage({ [STORAGE_KEY]: '{not-json' }))).toEqual(
-      getDefaultState(),
-    );
-    expect(loadState(createMemoryStorage({ [STORAGE_KEY]: 'null' }))).toEqual(getDefaultState());
+  it('returns pristine defaults when storage is empty or contains invalid JSON', () => {
+    const empty = loadState(createMemoryStorage());
+    expect(empty.schemaVersion).toBe(2);
+    expect(empty.profiles[0]?.isPristine).toBe(true);
+
+    const invalid = loadState(createMemoryStorage({ [STORAGE_KEY]: '{not-json' }));
+    expect(invalid.schemaVersion).toBe(2);
+    expect(invalid.profiles[0]?.isPristine).toBe(true);
+
+    const nullVal = loadState(createMemoryStorage({ [STORAGE_KEY]: 'null' }));
+    expect(nullVal.schemaVersion).toBe(2);
+    expect(nullVal.profiles[0]?.isPristine).toBe(true);
   });
 
   it('sanitizes subjects, trims/truncates names, validates hex colors, and strips invalid entries', () => {
@@ -84,10 +97,11 @@ describe('storage', () => {
       completedPomodoros: 2,
       color: '#0d9488',
       checklist: [],
+      updatedAt: EPOCH_ISO,
     });
   });
 
-  it('defaults checklist to empty array for legacy v1 persisted subjects without checklist key', () => {
+  it('migrates legacy v1 subjects preserving baseline progress and defaulting checklist', () => {
     const storage = createMemoryStorage({
       [STORAGE_KEY]: JSON.stringify({
         step: 'dashboard',
@@ -109,7 +123,14 @@ describe('storage', () => {
     });
 
     const loaded = loadState(storage);
-    expect(loaded.subjects[0]?.checklist).toEqual([]);
+    const profile = loaded.profiles[0];
+    expect(loaded.schemaVersion).toBe(2);
+    expect(profile?.isPristine).toBeUndefined();
+    expect(profile?.subjects[0]?.checklist).toEqual([]);
+    expect(profile?.subjects[0]?.studiedSeconds).toBe(600);
+    expect(profile?.subjects[0]?.legacyStudiedSeconds).toBe(600);
+    expect(profile?.subjects[0]?.completedPomodoros).toBe(1);
+    expect(profile?.subjects[0]?.legacyCompletedPomodoros).toBe(1);
   });
 
   it('sanitizes malformed checklist entries and deduplicates ids on subject load', () => {
@@ -134,8 +155,8 @@ describe('storage', () => {
     );
 
     expect(sanitized?.checklist).toEqual([
-      { id: 'c1', text: 'Ler capítulo 1', done: true },
-      { id: 'c1-3', text: 'T'.repeat(160), done: false },
+      { id: 'c1', text: 'Ler capítulo 1', done: true, updatedAt: EPOCH_ISO },
+      { id: 'c1-3', text: 'T'.repeat(160), done: false, updatedAt: EPOCH_ISO },
     ]);
 
     expect(
@@ -161,29 +182,29 @@ describe('storage', () => {
 
     expect(
       sanitizeConfig({
-        focusMin: 500,
+        focusMin: 999,
         shortBreakMin: 0,
-        longBreakMin: 120,
+        longBreakMin: 'invalid',
         soundEnabled: false,
         notificationsEnabled: false,
       }),
     ).toEqual({
       focusMin: 120,
       shortBreakMin: 1,
-      longBreakMin: 90,
+      longBreakMin: 15,
       soundEnabled: false,
       notificationsEnabled: false,
     });
 
     expect(
       sanitizeConfig({
-        focusMin: 25,
+        focusMin: 30,
         shortBreakMin: 5,
         longBreakMin: 15,
         soundEnabled: true,
       }),
     ).toEqual({
-      focusMin: 25,
+      focusMin: 30,
       shortBreakMin: 5,
       longBreakMin: 15,
       soundEnabled: true,
@@ -202,25 +223,23 @@ describe('storage', () => {
       }),
     });
 
-    expect(loadState(storage)).toEqual({
-      step: 'subjects',
-      weeklyHours: 168,
-      subjects: [],
-      studySessions: [],
-      restDays: { weekdays: [], dates: [], excludedDates: [] },
-      theme: 'dark',
-      pomodoroConfig: {
-        focusMin: 50,
-        shortBreakMin: 5,
-        longBreakMin: 15,
-        soundEnabled: true,
-        notificationsEnabled: true,
-      },
-      cycleConfig: getDefaultCycleConfig(),
+    const loaded = loadState(storage);
+    expect(loaded.schemaVersion).toBe(2);
+    expect(loaded.step).toBe('subjects');
+    expect(loaded.profiles[0]?.weeklyHours).toBe(168);
+    expect(loaded.profiles[0]?.subjects).toEqual([]);
+    expect(loaded.theme).toBe('dark');
+    expect(loaded.pomodoroConfig).toEqual({
+      focusMin: 50,
+      shortBreakMin: 5,
+      longBreakMin: 15,
+      soundEnabled: true,
+      notificationsEnabled: true,
     });
+    expect(loaded.profiles[0]?.cycleConfig).toEqual(getDefaultCycleConfig());
   });
 
-  it('defaults studySessions to empty array for legacy v1 state and migrates sessions missing dateKey', () => {
+  it('migrates legacy v1 studySessions with profileId and cycleId: null to prevent double-counting', () => {
     const completedAt = new Date(2026, 11, 20, 18, 30, 0).toISOString();
     const storage = createMemoryStorage({
       [STORAGE_KEY]: JSON.stringify({
@@ -248,14 +267,19 @@ describe('storage', () => {
     expect(loaded.studySessions).toEqual([
       {
         id: 'legacy-sess-1',
+        profileId: loaded.activeProfileId,
+        profileName: DEFAULT_PROFILE_NAME,
+        cycleId: null,
         subjectId: 'math',
         subjectName: 'Matemática',
         subjectColor: '#4f46e5',
         durationSeconds: 1500,
+        completedPomodoros: 1,
         mode: 'focus',
         status: 'completed',
         dateKey: '2026-12-20',
         completedAt,
+        updatedAt: completedAt,
       },
     ]);
 
@@ -270,37 +294,69 @@ describe('storage', () => {
     expect(loadState(emptyEvolutionStorage).step).toBe('subjects');
   });
 
-  it('saves, loads, and clears valid state cleanly', () => {
+  it('saves, loads, and clears valid v2 state cleanly with synced session progress', () => {
     const storage = createMemoryStorage();
     const state: AppState = {
+      schemaVersion: 2,
       step: 'dashboard',
-      weeklyHours: 15,
-      subjects: [
+      activeProfileId: 'prof-1',
+      profiles: [
         {
-          id: 'math',
-          name: 'Matemática',
-          difficulty: 'hard',
-          weight: 4,
-          studiedSeconds: 1800,
-          completedPomodoros: 1,
-          color: '#4f46e5',
-          checklist: [
-            { id: 'chk-1', text: 'Assistir aula 1', done: true },
-            { id: 'chk-2', text: 'Fazer lista de exercícios', done: false },
+          id: 'prof-1',
+          name: 'Concurso TJ',
+          weeklyHours: 15,
+          subjects: [
+            {
+              id: 'math',
+              name: 'Matemática',
+              difficulty: 'hard',
+              weight: 4,
+              studiedSeconds: 1800,
+              completedPomodoros: 1,
+              color: '#4f46e5',
+              checklist: [
+                {
+                  id: 'chk-1',
+                  text: 'Assistir aula 1',
+                  done: true,
+                  updatedAt: '2026-12-24T12:00:00.000Z',
+                },
+                {
+                  id: 'chk-2',
+                  text: 'Fazer lista de exercícios',
+                  done: false,
+                  updatedAt: '2026-12-24T12:05:00.000Z',
+                },
+              ],
+              updatedAt: '2026-12-24T12:05:00.000Z',
+            },
           ],
+          cycleConfig: {
+            difficultyMultipliers: { easy: 1.5, medium: 2.5, hard: 4 },
+            weightValues: [1, 2, 3.5, 5, 8],
+          },
+          currentCycleId: 'cycle-1',
+          cycleResetAt: '2026-12-20T00:00:00.000Z',
+          subjectOrderUpdatedAt: '2026-12-20T00:00:00.000Z',
+          updatedAt: '2026-12-24T12:05:00.000Z',
         },
       ],
       studySessions: [
         {
           id: 'sess-1',
+          profileId: 'prof-1',
+          profileName: 'Concurso TJ',
+          cycleId: 'cycle-1',
           subjectId: 'math',
           subjectName: 'Matemática',
           subjectColor: '#4f46e5',
           durationSeconds: 1800,
+          completedPomodoros: 1,
           mode: 'focus',
           status: 'completed',
           dateKey: '2026-12-24',
           completedAt: '2026-12-24T14:00:00.000Z',
+          updatedAt: '2026-12-24T14:00:00.000Z',
         },
       ],
       restDays: {
@@ -308,7 +364,9 @@ describe('storage', () => {
         dates: ['2026-12-25'],
         excludedDates: ['2026-12-27'],
       },
+      restDaysUpdatedAt: '2026-12-24T10:00:00.000Z',
       theme: 'light',
+      themeUpdatedAt: '2026-12-24T10:00:00.000Z',
       pomodoroConfig: {
         focusMin: 30,
         shortBreakMin: 5,
@@ -316,16 +374,18 @@ describe('storage', () => {
         soundEnabled: false,
         notificationsEnabled: false,
       },
-      cycleConfig: {
-        difficultyMultipliers: { easy: 1.5, medium: 2.5, hard: 4 },
-        weightValues: [1, 2, 3.5, 5, 8],
+      pomodoroConfigUpdatedAt: '2026-12-24T10:00:00.000Z',
+      tombstones: {
+        profiles: [],
+        subjects: [{ id: 'old-subj', deletedAt: '2026-12-21T00:00:00.000Z' }],
+        checklistItems: [],
       },
     };
 
     expect(saveState(state, storage)).toBe(true);
     expect(loadState(storage)).toEqual(state);
     expect(clearState(storage)).toBe(true);
-    expect(loadState(storage)).toEqual(getDefaultState());
+    expect(loadState(storage).profiles[0]?.isPristine).toBe(true);
   });
 
   it('ignores obsolete minimizeToTray property from legacy persisted state', () => {
@@ -340,11 +400,8 @@ describe('storage', () => {
     });
 
     const loaded = loadState(storage);
-    expect(loaded).toEqual({
-      ...getDefaultState(),
-      weeklyHours: 12,
-      theme: 'light',
-    });
+    expect(loaded.profiles[0]?.weeklyHours).toBe(12);
+    expect(loaded.theme).toBe('light');
     expect('minimizeToTray' in loaded).toBe(false);
   });
 
@@ -370,8 +427,8 @@ describe('storage', () => {
     });
 
     const legacyLoaded = loadState(legacyStorage);
-    expect(legacyLoaded.cycleConfig).toEqual(getDefaultCycleConfig());
-    expect(legacyLoaded.subjects[0]?.color).toBe('#2563eb');
+    expect(legacyLoaded.profiles[0]?.cycleConfig).toEqual(getDefaultCycleConfig());
+    expect(legacyLoaded.profiles[0]?.subjects[0]?.color).toBe('#2563eb');
 
     const malformedStorage = createMemoryStorage({
       [STORAGE_KEY]: JSON.stringify({
@@ -385,7 +442,7 @@ describe('storage', () => {
       }),
     });
 
-    expect(loadState(malformedStorage).cycleConfig).toEqual({
+    expect(loadState(malformedStorage).profiles[0]?.cycleConfig).toEqual({
       difficultyMultipliers: { easy: 1.25, medium: 2, hard: 3 },
       weightValues: [1.5, 2, 3, 4.5, 5],
     });
@@ -473,11 +530,12 @@ describe('storage', () => {
     });
 
     const loaded = loadState(storage);
-    expect(loaded.subjects).toHaveLength(MAX_STORED_SUBJECTS);
-    const uniqueIds = new Set(loaded.subjects.map((subject) => subject.id));
+    const loadedSubjects = loaded.profiles[0]?.subjects ?? [];
+    expect(loadedSubjects).toHaveLength(MAX_STORED_SUBJECTS);
+    const uniqueIds = new Set(loadedSubjects.map((subject) => subject.id));
     expect(uniqueIds.size).toBe(MAX_STORED_SUBJECTS);
-    expect(loaded.subjects[0]?.id).toBe('dup');
-    expect(loaded.subjects[1]?.id).not.toBe('dup');
+    expect(loadedSubjects[0]?.id).toBe('dup');
+    expect(loadedSubjects[1]?.id).not.toBe('dup');
   });
 
   it('handles storage errors gracefully without throwing', () => {
@@ -493,7 +551,7 @@ describe('storage', () => {
       }),
     };
 
-    expect(loadState(broken)).toEqual(getDefaultState());
+    expect(loadState(broken).schemaVersion).toBe(2);
     expect(saveState(getDefaultState(), broken)).toBe(false);
     expect(clearState(broken)).toBe(false);
   });
