@@ -139,13 +139,25 @@ export function renderSubjectsStep(
       onToggle: options.onToggleColorPicker,
     });
 
+    const identityWrap = document.createElement('div');
+    identityWrap.className = 'setup-subject-identity';
+
     const nameEl = document.createElement('span');
     nameEl.className = 'setup-subject-name';
     nameEl.textContent = item.name;
     nameEl.title = item.name;
+    identityWrap.appendChild(nameEl);
+
+    if (item.checklist.length > 0) {
+      const topicsBadge = document.createElement('span');
+      topicsBadge.className = 'setup-subject-topics-badge';
+      topicsBadge.textContent =
+        item.checklist.length === 1 ? '1 tópico' : `${item.checklist.length} tópicos`;
+      identityWrap.appendChild(topicsBadge);
+    }
 
     main.appendChild(colorTrigger);
-    main.appendChild(nameEl);
+    main.appendChild(identityWrap);
 
     const controlsWrap = document.createElement('div');
     controlsWrap.className = 'setup-subject-controls';

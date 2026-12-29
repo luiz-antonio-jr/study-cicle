@@ -261,4 +261,151 @@ test.describe('Study Cycle E2E flows', () => {
     await expect(page.locator('#evo-kpi-today')).toHaveText('3min');
     await expect(page.locator('#evo-recent-sessions')).toContainText('Matemática');
   });
+
+  test('keeps top header aligned in a single horizontal row at 1100x780 across all views', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 780 });
+    await page.goto('/');
+
+    const assertSingleRowHeader = async () => {
+      const headerBox = await page.locator('.app-header').boundingBox();
+      const leftBox = await page.locator('.header-left').boundingBox();
+      const centerBox = await page.locator('.header-center').boundingBox();
+      const rightBox = await page.locator('.header-right').boundingBox();
+
+      expect(headerBox).not.toBeNull();
+      expect(leftBox).not.toBeNull();
+      expect(centerBox).not.toBeNull();
+      expect(rightBox).not.toBeNull();
+      if (!headerBox || !leftBox || !centerBox || !rightBox) {
+        return;
+      }
+
+      const leftMid = leftBox.y + leftBox.height / 2;
+      const centerMid = centerBox.y + centerBox.height / 2;
+      const rightMid = rightBox.y + rightBox.height / 2;
+      expect(Math.abs(leftMid - centerMid)).toBeLessThan(8);
+      expect(Math.abs(centerMid - rightMid)).toBeLessThan(8);
+
+      // Right utility zone sits near the right inner edge of the header
+      expect(headerBox.x + headerBox.width - (rightBox.x + rightBox.width)).toBeLessThan(24);
+      // No horizontal overflow
+      expect(rightBox.x + rightBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width);
+    };
+
+    // Step 1
+    await assertSingleRowHeader();
+    await expect(page.locator('#btn-header-edit')).toBeHidden();
+
+    // Step 2 (Subjects / Editar ciclo)
+    await submitWeeklyHours(page, '20');
+    await expect(page.locator('#step-subjects')).toBeVisible();
+    await assertSingleRowHeader();
+    await expect(page.locator('#btn-header-edit')).toBeHidden();
+
+    await addSubject(page, { name: 'Português', difficulty: 'medium', weight: 1 });
+    await page.locator('#btn-go-dashboard').click();
+    await expect(page.locator('#step-dashboard')).toBeVisible();
+    await assertSingleRowHeader();
+    await expect(page.locator('#btn-header-edit')).toBeVisible();
+
+    // Evolution
+    await page.locator('#btn-nav-evolution').click();
+    await expect(page.locator('#step-evolution')).toBeVisible();
+    await assertSingleRowHeader();
+    await expect(page.locator('#btn-header-edit')).toBeVisible();
+
+    // Click header "Editar ciclo" -> Step 2 single row
+    await page.locator('#btn-header-edit').click();
+    await expect(page.locator('#step-subjects')).toBeVisible();
+    await assertSingleRowHeader();
+  });
+
+  test('imports syllabus JSON, shows Step 2 badges, cascades parent/child checkboxes, and persists across reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.locator('#weekly-hours-input').fill('16');
+    await page.locator('#btn-open-import-syllabus').click();
+    await expect(page.locator('#step-import-syllabus')).toBeVisible();
+
+    const payload = {
+      format: 'study-cycle-syllabus',
+      version: 1,
+      name: 'Edital E2E',
+      subjects: [
+        {
+          name: 'Língua Portuguesa',
+          weight: 2,
+          topics: [
+            {
+              text: '1. Coesão textual',
+              subtopics: ['1.1 Referenciação', '1.2 Conectores'],
+            },
+          ],
+        },
+        {
+          name: 'Inglês',
+          weight: 1,
+          topics: ['1. Leitura instrumental'],
+        },
+      ],
+    };
+
+    await page
+      .locator('#syllabus-json-input')
+      .fill(`Resposta:\n\`\`\`json\n${JSON.stringify(payload)}\n\`\`\``);
+    await page.locator('#btn-parse-syllabus-json').click();
+
+    await expect(page.locator('#syllabus-preview-section')).toBeVisible();
+    await expect(page.locator('#syllabus-preview-summary')).toHaveText(
+      '2 matérias selecionadas • 4 tópicos',
+    );
+
+    await page.locator('#btn-confirm-syllabus-import').click();
+    await expect(page.locator('#step-subjects')).toBeVisible();
+    await expect(page.locator('#setup-hours-display')).toHaveText('16h 00min');
+    await expect(page.locator('.setup-subject-topics-badge').first()).toHaveText('3 tópicos');
+
+    await page.locator('#btn-go-dashboard').click();
+    await expect(page.locator('#step-dashboard')).toBeVisible();
+
+    const ptCard = page.locator('#dashboard-subjects-list .subject-card', {
+      hasText: 'Língua Portuguesa',
+    });
+    await ptCard.locator('.subject-checklist-summary').click();
+
+    const items = ptCard.locator('.checklist-item');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toHaveAttribute('data-indent', '0');
+    await expect(items.nth(1)).toHaveAttribute('data-indent', '1');
+    await expect(items.nth(2)).toHaveAttribute('data-indent', '1');
+
+    // Check first child -> parent becomes indeterminate
+    await items.nth(1).locator('.checklist-checkbox').click();
+    const isParentIndeterminate = await items
+      .nth(0)
+      .locator('.checklist-checkbox')
+      .evaluate((el) => (el as HTMLInputElement).indeterminate);
+    expect(isParentIndeterminate).toBe(true);
+
+    // Click parent -> checks all descendants
+    await items.nth(0).locator('.checklist-checkbox').click();
+    await expect(items.nth(0).locator('.checklist-checkbox')).toBeChecked();
+    await expect(items.nth(1).locator('.checklist-checkbox')).toBeChecked();
+    await expect(items.nth(2).locator('.checklist-checkbox')).toBeChecked();
+
+    // Reload preserves indent and checked states
+    await page.reload();
+    await expect(page.locator('#step-dashboard')).toBeVisible();
+    const reloadedPtCard = page.locator('#dashboard-subjects-list .subject-card', {
+      hasText: 'Língua Portuguesa',
+    });
+    await reloadedPtCard.locator('.subject-checklist-summary').click();
+    const reloadedItems = reloadedPtCard.locator('.checklist-item');
+    await expect(reloadedItems.nth(1)).toHaveAttribute('data-indent', '1');
+    await expect(reloadedItems.nth(0).locator('.checklist-checkbox')).toBeChecked();
+    await expect(reloadedItems.nth(2).locator('.checklist-checkbox')).toBeChecked();
+  });
 });

@@ -1,4 +1,4 @@
-export type StepName = 'hours' | 'subjects' | 'dashboard' | 'evolution';
+export type StepName = 'hours' | 'subjects' | 'dashboard' | 'evolution' | 'import-syllabus';
 
 export type DifficultyKey = 'easy' | 'medium' | 'hard';
 
@@ -56,12 +56,62 @@ export interface PomodoroConfig {
   notificationsEnabled: boolean;
 }
 
+export type ChecklistIndent = 0 | 1 | 2;
+
+export type ChecklistItemVisualState = 'checked' | 'unchecked' | 'indeterminate';
+
 export interface ChecklistItem {
   id: string;
   text: string;
   done: boolean;
   updatedAt: string;
+  indent?: ChecklistIndent;
 }
+
+export type SyllabusTopicNode =
+  | string
+  | {
+      readonly text: string;
+      readonly subtopics?: readonly SyllabusTopicNode[];
+    };
+
+export interface SyllabusPreviewTopic {
+  id: string;
+  text: string;
+  indent: ChecklistIndent;
+}
+
+export interface SyllabusPreviewSubject {
+  id: string;
+  name: string;
+  weight: number;
+  selected: boolean;
+  topics: SyllabusPreviewTopic[];
+}
+
+export interface SyllabusPreviewDraft {
+  name: string;
+  subjects: SyllabusPreviewSubject[];
+}
+
+export type SyllabusParseResult =
+  | {
+      readonly ok: true;
+      readonly draft: SyllabusPreviewDraft;
+      readonly warnings: readonly string[];
+    }
+  | { readonly ok: false; readonly message: string };
+
+export type SyllabusApplyResult =
+  | {
+      readonly ok: true;
+      readonly state: AppState;
+      readonly targetProfileId: string;
+      readonly createdNewProfile: boolean;
+      readonly importedSubjectsCount: number;
+      readonly importedTopicsCount: number;
+    }
+  | { readonly ok: false; readonly message: string };
 
 export interface ChecklistSummary {
   total: number;

@@ -11,20 +11,19 @@
 <body>
   <div class="app-shell">
     <header class="app-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9"></circle>
-            <polyline points="12 7 12 12 15.5 14"></polyline>
-          </svg>
-        </span>
-        <div>
-          <h1 class="brand-title">Ciclo de Estudos</h1>
-          <p class="brand-subtitle">Planejamento por dificuldade com Pomodoro integrado</p>
+      <div class="header-left">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+          </span>
+          <h1 class="brand-title" title="Planejamento por dificuldade com Pomodoro integrado">Ciclo de Estudos</h1>
         </div>
-      </div>
 
-      <div class="header-right">
+        <span class="header-context-sep" aria-hidden="true">/</span>
+
         <div class="profile-switcher" id="profile-switcher">
           <button
             type="button"
@@ -35,12 +34,12 @@
             aria-controls="profile-switcher-menu"
             title="Alternar ou gerenciar perfis de estudo"
           >
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
               <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
             </svg>
             <span class="profile-switcher-name" id="profile-switcher-name">Ciclo Principal</span>
-            <svg class="profile-switcher-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="profile-switcher-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </button>
@@ -56,11 +55,13 @@
             </button>
           </div>
         </div>
+      </div>
 
+      <div class="header-center">
         <nav class="stepper" id="stepper" aria-label="Etapas do ciclo">
           <button type="button" class="step-pill" data-step-nav="hours">
             <span class="step-num">1</span>
-            <span class="step-label">Horas semanais</span>
+            <span class="step-label">Horas</span>
           </button>
           <span class="step-sep" aria-hidden="true">›</span>
           <button type="button" class="step-pill" data-step-nav="subjects">
@@ -79,35 +80,46 @@
             <button type="button" class="view-nav-btn active" id="btn-nav-dashboard" data-view-nav="dashboard" aria-current="page">Seu ciclo</button>
             <button type="button" class="view-nav-btn" id="btn-nav-evolution" data-view-nav="evolution">Evolução</button>
           </nav>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-header-edit">Editar ciclo</button>
         </div>
+      </div>
 
-        <button type="button" class="header-backup-btn" id="btn-open-backup" aria-label="Abrir backup e mesclagem de dados" title="Exportar ou importar backup (.json)">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
+      <div class="header-right">
+        <button type="button" class="header-edit-btn hidden" id="btn-header-edit" aria-label="Editar ciclo de estudos" title="Editar matérias e pesos do ciclo">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
           </svg>
-          <span>Backup</span>
+          <span>Editar ciclo</span>
         </button>
 
-        <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Ativar tema escuro" aria-pressed="false" title="Ativar tema escuro">
-          <svg id="icon-theme-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-          </svg>
-          <svg id="icon-theme-sun" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="5"></circle>
-            <line x1="12" y1="1" x2="12" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="23"></line>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-            <line x1="1" y1="12" x2="3" y2="12"></line>
-            <line x1="21" y1="12" x2="23" y2="12"></line>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-          </svg>
-          <span id="theme-toggle-label">Escuro</span>
-        </button>
+        <div class="header-utility-group" role="group" aria-label="Ferramentas do aplicativo">
+          <button type="button" class="header-backup-btn" id="btn-open-backup" aria-label="Abrir backup e mesclagem de dados" title="Exportar ou importar backup (.json)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Backup</span>
+          </button>
+
+          <button type="button" class="theme-toggle-btn" id="btn-theme-toggle" aria-label="Ativar tema escuro" aria-pressed="false" title="Ativar tema escuro">
+            <svg id="icon-theme-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <svg id="icon-theme-sun" class="hidden" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <span id="theme-toggle-label">Escuro</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -173,7 +185,16 @@
               </p>
             </div>
 
-            <div class="card-footer-actions single-end">
+            <div class="card-footer-actions space-between hours-footer-actions">
+              <button type="button" class="btn btn-secondary" id="btn-open-import-syllabus">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                <span>Importar de um edital</span>
+              </button>
               <button type="submit" class="btn btn-primary btn-lg">
                 Continuar para matérias
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -183,6 +204,139 @@
               </button>
             </div>
           </form>
+        </div>
+      </section>
+
+      <!-- STEP 1B: IMPORT SYLLABUS (BYO-AI, 100% OFFLINE) -->
+      <section class="view-section hidden" id="step-import-syllabus" aria-labelledby="import-syllabus-heading">
+        <div class="card import-syllabus-card">
+          <div class="import-syllabus-header">
+            <div>
+              <span class="eyebrow">Importação offline com IA</span>
+              <h2 id="import-syllabus-heading" class="section-title">Importar de um edital</h2>
+              <p class="section-subtitle">
+                Sem chaves de API e 100% offline: copie o prompt pronto, use na sua IA favorita (ChatGPT, Gemini, Claude, DeepSeek etc.) com o edital e cole o JSON gerado abaixo.
+              </p>
+            </div>
+            <div class="weekly-badge">
+              <span class="weekly-badge-label">Meta semanal</span>
+              <div class="weekly-badge-value-row">
+                <strong id="import-hours-display">20h 00min</strong>
+                <button type="button" class="link-btn" id="btn-import-change-hours">Alterar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="import-stage">
+            <div class="import-stage-header">
+              <span class="import-stage-num">1</span>
+              <div class="import-stage-title-wrap">
+                <h3 class="import-stage-title">Copie o prompt pronto</h3>
+                <p class="import-stage-desc">Cole o prompt junto com o texto ou PDF do edital na IA de sua preferência.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-syllabus-prompt">
+                <span>Copiar prompt</span>
+              </button>
+            </div>
+            <p class="status-text hidden" id="import-copy-status" role="status" aria-live="polite"></p>
+            <details class="import-prompt-details">
+              <summary class="import-prompt-summary">Visualizar prompt completo</summary>
+              <pre class="import-prompt-preview" id="import-prompt-preview"></pre>
+            </details>
+          </div>
+
+          <div class="import-stage">
+            <div class="import-stage-header">
+              <span class="import-stage-num">2</span>
+              <div class="import-stage-title-wrap">
+                <h3 class="import-stage-title">Cole ou carregue o JSON gerado</h3>
+                <p class="import-stage-desc">Você pode colar a resposta inteira da IA — mesmo com explicações ou blocos Markdown.</p>
+              </div>
+            </div>
+
+            <label for="syllabus-json-input" class="visually-hidden">JSON do edital gerado pela IA</label>
+            <textarea
+              id="syllabus-json-input"
+              class="import-json-textarea"
+              rows="8"
+              placeholder='Cole aqui o JSON retornado pela IA (ex.: { "format": "study-cycle-syllabus", "version": 1, "name": "...", "subjects": [...] })'
+              spellcheck="false"
+            ></textarea>
+            <input
+              type="file"
+              id="syllabus-json-file"
+              accept=".json,application/json,text/plain"
+              class="hidden"
+            >
+
+            <div class="import-json-actions">
+              <div class="import-json-actions-left">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-syllabus-json">
+                  Carregar arquivo .json
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-syllabus-json">
+                  Limpar
+                </button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-parse-syllabus-json">
+                Analisar JSON
+              </button>
+            </div>
+
+            <p class="error-text hidden" id="syllabus-import-error" role="alert"></p>
+            <div class="import-warnings hidden" id="syllabus-import-warnings" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="import-stage hidden" id="syllabus-preview-section">
+            <div class="import-stage-header">
+              <span class="import-stage-num">3</span>
+              <div class="import-stage-title-wrap">
+                <h3 class="import-stage-title">Revise e ajuste antes de importar</h3>
+                <p class="import-stage-desc" id="syllabus-target-info"></p>
+              </div>
+            </div>
+
+            <div class="syllabus-preview-meta-row">
+              <div class="form-field syllabus-draft-name-field">
+                <label for="syllabus-draft-name" class="field-label">Nome do ciclo / perfil</label>
+                <input
+                  type="text"
+                  id="syllabus-draft-name"
+                  class="text-input"
+                  maxlength="60"
+                  autocomplete="off"
+                >
+              </div>
+              <div class="syllabus-preview-summary-wrap">
+                <span class="syllabus-preview-summary" id="syllabus-preview-summary"></span>
+                <div class="syllabus-preview-bulk-actions">
+                  <button type="button" class="link-btn" id="btn-preview-select-all">Selecionar todas</button>
+                  <span class="syllabus-bulk-sep" aria-hidden="true">•</span>
+                  <button type="button" class="link-btn" id="btn-preview-deselect-all">Desmarcar todas</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="syllabus-preview-list" id="syllabus-preview-list"></div>
+            <p class="error-text hidden" id="syllabus-confirm-error" role="alert"></p>
+          </div>
+
+          <div class="card-footer-actions space-between">
+            <button type="button" class="btn btn-secondary" id="btn-import-back-hours">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12"></line>
+                <polyline points="12 19 5 12 12 5"></polyline>
+              </svg>
+              Voltar
+            </button>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-confirm-syllabus-import" disabled>
+              Importar e ajustar pesos
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </button>
+          </div>
         </div>
       </section>
 

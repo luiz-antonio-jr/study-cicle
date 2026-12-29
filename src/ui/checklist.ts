@@ -1,6 +1,10 @@
 import {
   CHECKLIST_ITEM_MAX_LENGTH,
+  canIndentChecklistItem,
+  canOutdentChecklistItem,
   formatChecklistProgress,
+  getChecklistItemIndent,
+  getChecklistItemState,
   getChecklistSummary,
   MAX_CHECKLIST_ITEMS,
 } from '../domain/checklist';
@@ -8,6 +12,8 @@ import type { ChecklistItem } from '../domain/types';
 import {
   createCheckIcon,
   createCloseIcon,
+  createIndentIcon,
+  createOutdentIcon,
   createPencilIcon,
   createPlusIcon,
   createTrashIcon,
@@ -18,6 +24,8 @@ export interface ChecklistCallbacks {
   onToggle(subjectId: string, itemId: string): void;
   onEdit(subjectId: string, itemId: string, text: string): boolean;
   onRemove(subjectId: string, itemId: string): void;
+  onIndent?(subjectId: string, itemId: string): boolean;
+  onOutdent?(subjectId: string, itemId: string): boolean;
 }
 
 export type ChecklistFocusTarget =
@@ -25,6 +33,8 @@ export type ChecklistFocusTarget =
   | { kind: 'checkbox'; subjectId: string; itemId: string; idPrefix: string }
   | { kind: 'edit-input'; subjectId: string; itemId: string; idPrefix: string }
   | { kind: 'edit-button'; subjectId: string; itemId: string; idPrefix: string }
+  | { kind: 'indent-button'; subjectId: string; itemId: string; idPrefix: string }
+  | { kind: 'outdent-button'; subjectId: string; itemId: string; idPrefix: string }
   | { kind: 'summary'; subjectId: string; idPrefix: string };
 
 export interface ChecklistViewOptions {
@@ -55,6 +65,14 @@ function getCheckboxId(idPrefix: string, subjectId: string, itemId: string): str
 
 function getEditButtonId(idPrefix: string, subjectId: string, itemId: string): string {
   return `${idPrefix}-chk-edit-btn-${toDomIdPart(subjectId)}-${toDomIdPart(itemId)}`;
+}
+
+function getIndentButtonId(idPrefix: string, subjectId: string, itemId: string): string {
+  return `${idPrefix}-chk-indent-btn-${toDomIdPart(subjectId)}-${toDomIdPart(itemId)}`;
+}
+
+function getOutdentButtonId(idPrefix: string, subjectId: string, itemId: string): string {
+  return `${idPrefix}-chk-outdent-btn-${toDomIdPart(subjectId)}-${toDomIdPart(itemId)}`;
 }
 
 function getEditInputId(idPrefix: string, subjectId: string, itemId: string): string {
@@ -151,11 +169,20 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
     groupEl.setAttribute('role', 'group');
     groupEl.setAttribute('aria-label', `Tarefas de ${subjectName}`);
 
-    for (const item of items) {
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      if (!item) {
+        continue;
+      }
+      const indent = getChecklistItemIndent(item);
+      const allowIndent = canIndentChecklistItem(items, index);
+      const allowOutdent = canOutdentChecklistItem(items, index);
+
       if (editingItemId === item.id) {
         const editForm = document.createElement('form');
         editForm.className = 'checklist-edit-form';
         editForm.setAttribute('data-checklist-item-id', item.id);
+        editForm.setAttribute('data-indent', String(indent));
         editForm.noValidate = true;
 
         const editRow = document.createElement('div');
@@ -221,6 +248,26 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
             event.preventDefault();
             event.stopPropagation();
             options.onCancelEdit(subjectId, item.id);
+            return;
+          }
+          if (event.key === 'Tab') {
+            if (event.shiftKey) {
+              if (allowOutdent && callbacks.onOutdent) {
+                event.preventDefault();
+                const trimmed = editInput.value.trim();
+                if (trimmed && trimmed !== item.text) {
+                  callbacks.onEdit(subjectId, item.id, trimmed);
+                }
+                callbacks.onOutdent(subjectId, item.id);
+              }
+            } else if (allowIndent && callbacks.onIndent) {
+              event.preventDefault();
+              const trimmed = editInput.value.trim();
+              if (trimmed && trimmed !== item.text) {
+                callbacks.onEdit(subjectId, item.id, trimmed);
+              }
+              callbacks.onIndent(subjectId, item.id);
+            }
           }
         });
 
@@ -239,9 +286,14 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
         continue;
       }
 
+      const visualState = getChecklistItemState(items, index);
+      const isDone = visualState === 'checked';
+      const isIndeterminate = visualState === 'indeterminate';
+
       const row = document.createElement('div');
-      row.className = `checklist-item${item.done ? ' is-done' : ''}`;
+      row.className = `checklist-item${isDone ? ' is-done' : ''}${isIndeterminate ? ' is-indeterminate' : ''}`;
       row.setAttribute('data-checklist-item-id', item.id);
+      row.setAttribute('data-indent', String(indent));
 
       const main = document.createElement('div');
       main.className = 'checklist-item-main';
@@ -252,9 +304,19 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
       checkbox.type = 'checkbox';
       checkbox.id = checkboxId;
       checkbox.className = 'checklist-checkbox';
-      checkbox.checked = item.done;
+      checkbox.checked = isDone;
+      checkbox.indeterminate = isIndeterminate;
       checkbox.addEventListener('change', () => {
         callbacks.onToggle(subjectId, item.id);
+      });
+      checkbox.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight' && allowIndent && callbacks.onIndent) {
+          event.preventDefault();
+          callbacks.onIndent(subjectId, item.id);
+        } else if (event.key === 'ArrowLeft' && allowOutdent && callbacks.onOutdent) {
+          event.preventDefault();
+          callbacks.onOutdent(subjectId, item.id);
+        }
       });
 
       const label = document.createElement('label');
@@ -267,6 +329,40 @@ export function createSubjectChecklistElement(options: ChecklistViewOptions): HT
 
       const actions = document.createElement('div');
       actions.className = 'checklist-item-actions';
+
+      if (callbacks.onOutdent) {
+        const outdentBtn = document.createElement('button');
+        outdentBtn.type = 'button';
+        outdentBtn.id = getOutdentButtonId(idPrefix, subjectId, item.id);
+        outdentBtn.className = 'checklist-action-btn';
+        outdentBtn.setAttribute('data-checklist-action', 'outdent');
+        outdentBtn.setAttribute('data-item-id', item.id);
+        outdentBtn.setAttribute('aria-label', `Diminuir recuo de: ${item.text}`);
+        outdentBtn.title = 'Diminuir recuo (Shift+Tab ao editar)';
+        outdentBtn.disabled = !allowOutdent;
+        outdentBtn.appendChild(createOutdentIcon());
+        outdentBtn.addEventListener('click', () => {
+          callbacks.onOutdent?.(subjectId, item.id);
+        });
+        actions.appendChild(outdentBtn);
+      }
+
+      if (callbacks.onIndent) {
+        const indentBtn = document.createElement('button');
+        indentBtn.type = 'button';
+        indentBtn.id = getIndentButtonId(idPrefix, subjectId, item.id);
+        indentBtn.className = 'checklist-action-btn';
+        indentBtn.setAttribute('data-checklist-action', 'indent');
+        indentBtn.setAttribute('data-item-id', item.id);
+        indentBtn.setAttribute('aria-label', `Aumentar recuo de: ${item.text}`);
+        indentBtn.title = 'Aumentar recuo (Tab ao editar)';
+        indentBtn.disabled = !allowIndent;
+        indentBtn.appendChild(createIndentIcon());
+        indentBtn.addEventListener('click', () => {
+          callbacks.onIndent?.(subjectId, item.id);
+        });
+        actions.appendChild(indentBtn);
+      }
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
@@ -394,6 +490,12 @@ export function restoreChecklistFocus(
     case 'edit-button':
       targetId = getEditButtonId(target.idPrefix, target.subjectId, target.itemId);
       break;
+    case 'indent-button':
+      targetId = getIndentButtonId(target.idPrefix, target.subjectId, target.itemId);
+      break;
+    case 'outdent-button':
+      targetId = getOutdentButtonId(target.idPrefix, target.subjectId, target.itemId);
+      break;
     case 'summary':
       targetId = getSummaryId(target.idPrefix, target.subjectId);
       break;
@@ -401,6 +503,29 @@ export function restoreChecklistFocus(
 
   const element = container.querySelector(`#${CSS.escape(targetId)}`);
   if (element instanceof HTMLElement) {
+    if (element instanceof HTMLButtonElement && element.disabled) {
+      if (target.kind === 'indent-button' || target.kind === 'outdent-button') {
+        const fallbackId =
+          target.kind === 'indent-button'
+            ? getOutdentButtonId(target.idPrefix, target.subjectId, target.itemId)
+            : getIndentButtonId(target.idPrefix, target.subjectId, target.itemId);
+        const fallback = container.querySelector(`#${CSS.escape(fallbackId)}`);
+        if (
+          fallback instanceof HTMLElement &&
+          !(fallback instanceof HTMLButtonElement && fallback.disabled)
+        ) {
+          fallback.focus();
+          return;
+        }
+        const editFallback = container.querySelector(
+          `#${CSS.escape(getEditButtonId(target.idPrefix, target.subjectId, target.itemId))}`,
+        );
+        if (editFallback instanceof HTMLElement) {
+          editFallback.focus();
+        }
+      }
+      return;
+    }
     element.focus();
     if (target.kind === 'edit-input' && element instanceof HTMLInputElement) {
       element.select();

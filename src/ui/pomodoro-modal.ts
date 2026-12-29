@@ -187,6 +187,32 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
           renderChecklist(nextFocus);
           deps.onSubjectChecklistChanged();
         },
+        onIndent: (subjectId, itemId) => {
+          const indented = deps.checklistCallbacks.onIndent?.(subjectId, itemId) ?? false;
+          if (!indented) {
+            return false;
+          }
+          renderChecklist(
+            editingChecklistItemId === itemId
+              ? { kind: 'edit-input', subjectId, itemId, idPrefix: 'pomo' }
+              : { kind: 'indent-button', subjectId, itemId, idPrefix: 'pomo' },
+          );
+          deps.onSubjectChecklistChanged();
+          return true;
+        },
+        onOutdent: (subjectId, itemId) => {
+          const outdented = deps.checklistCallbacks.onOutdent?.(subjectId, itemId) ?? false;
+          if (!outdented) {
+            return false;
+          }
+          renderChecklist(
+            editingChecklistItemId === itemId
+              ? { kind: 'edit-input', subjectId, itemId, idPrefix: 'pomo' }
+              : { kind: 'outdent-button', subjectId, itemId, idPrefix: 'pomo' },
+          );
+          deps.onSubjectChecklistChanged();
+          return true;
+        },
       },
     });
 

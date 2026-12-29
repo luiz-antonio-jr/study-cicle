@@ -7,6 +7,7 @@ import type { AppElements } from './dom';
 export interface HoursStepCallbacks {
   onSubmitHours(weeklyHours: number): void;
   onToggleRestWeekday(weekday: WeekdayIndex): void;
+  onOpenImportSyllabus(weeklyHours: number): void;
 }
 
 export function syncPresetChips(el: AppElements, currentValue: string | number): void {
@@ -116,6 +117,21 @@ export function bindHoursStepEvents(
       syncPresetChips(el, el.weeklyHoursInput.value);
       const parsed = parseWeeklyHoursInput(el.weeklyHoursInput.value);
       updateHoursRestHint(el, parsed.valid ? parsed.value : null, getRestWeekdays());
+    },
+    { signal },
+  );
+
+  el.btnOpenImportSyllabus.addEventListener(
+    'click',
+    () => {
+      const parsed = parseWeeklyHoursInput(el.weeklyHoursInput.value);
+      if (!parsed.valid) {
+        showHoursError(el, parsed.message);
+        el.weeklyHoursInput.focus();
+        return;
+      }
+      showHoursError(el, '');
+      callbacks.onOpenImportSyllabus(parsed.value);
     },
     { signal },
   );

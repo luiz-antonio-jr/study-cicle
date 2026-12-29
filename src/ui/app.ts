@@ -1,5 +1,7 @@
 import {
   addChecklistItem,
+  indentChecklistItem,
+  outdentChecklistItem,
   removeChecklistItem,
   toggleChecklistItem,
   updateChecklistItemText,
@@ -37,6 +39,7 @@ import { createEntityId } from '../domain/ids';
 import {
   ALL_PROFILES_FILTER,
   createProfile,
+  DEFAULT_WEEKLY_HOURS,
   deleteProfile,
   getActiveProfile,
   recordTombstone,
@@ -45,6 +48,7 @@ import {
   switchActiveProfile,
   syncProfileSubjectProgress,
 } from '../domain/profiles';
+import { applySyllabusImport } from '../domain/syllabus-import';
 import type {
   AppState,
   DifficultyKey,
@@ -88,6 +92,11 @@ import {
 } from './evolution-step';
 import { bindHoursStepEvents, renderHoursStep, syncHoursRestWeekdays } from './hours-step';
 import { createCheckIcon } from './icons';
+import {
+  bindImportSyllabusStepEvents,
+  type ImportSyllabusViewState,
+  renderImportSyllabusStep,
+} from './import-syllabus-step';
 import { createPomodoroModalController } from './pomodoro-modal';
 import { createProfileModalController } from './profile-modal';
 import { createRestWeekdayModalController } from './rest-weekday-modal';
@@ -126,6 +135,13 @@ export function createApp(options: CreateAppOptions = {}): AppController {
   let editingDashboardChecklistItem: { subjectId: string; itemId: string } | null = null;
   const initialToday = new Date();
   const initialTodayKey = toLocalDateKey(initialToday);
+  const importSyllabusViewState: ImportSyllabusViewState = {
+    weeklyHours: getActiveProfile(state).weeklyHours || DEFAULT_WEEKLY_HOURS,
+    rawJson: '',
+    draft: null,
+    warnings: [],
+    expandedSubjectIds: new Set<string>(),
+  };
   const evolutionViewState: EvolutionViewState = {
     year: initialToday.getFullYear(),
     month: initialToday.getMonth() + 1,
@@ -280,7 +296,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
         return;
       }
       const nowIso = new Date().toISOString();
-      subject.checklist = removeChecklistItem(subject.checklist, itemId);
+      subject.checklist = removeChecklistItem(subject.checklist, itemId, nowIso);
       subject.updatedAt = nowIso;
       state.tombstones.checklistItems = recordTombstone(
         state.tombstones.checklistItems,
@@ -289,6 +305,40 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       );
       markProfileMutated(profile, nowIso);
       persist();
+    },
+    onIndent: (subjectId, itemId) => {
+      const profile = activeProfile();
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      const next = indentChecklistItem(subject.checklist, itemId, nowIso);
+      if (!next) {
+        return false;
+      }
+      subject.checklist = next;
+      subject.updatedAt = nowIso;
+      markProfileMutated(profile, nowIso);
+      persist();
+      return true;
+    },
+    onOutdent: (subjectId, itemId) => {
+      const profile = activeProfile();
+      const subject = findSubjectById(subjectId);
+      if (!subject) {
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      const next = outdentChecklistItem(subject.checklist, itemId, nowIso);
+      if (!next) {
+        return false;
+      }
+      subject.checklist = next;
+      subject.updatedAt = nowIso;
+      markProfileMutated(profile, nowIso);
+      persist();
+      return true;
     },
   };
 
@@ -395,6 +445,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
 
     el.stepper.classList.toggle('hidden', isWorkspaceView);
     el.headerActions.classList.toggle('hidden', !isWorkspaceView);
+    el.btnHeaderEdit.classList.toggle('hidden', !isWorkspaceView);
 
     el.btnNavDashboard.classList.toggle('active', isDashboard);
     el.btnNavEvolution.classList.toggle('active', isEvolution);
@@ -414,7 +465,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       btn.classList.remove('active', 'done');
       btn.disabled = target === 'dashboard' && profile.subjects.length === 0;
 
-      if (target === state.step) {
+      if (target === state.step || (state.step === 'import-syllabus' && target === 'hours')) {
         btn.classList.add('active');
       } else if (
         (target === 'hours' && (state.step === 'subjects' || state.step === 'dashboard')) ||
@@ -776,11 +827,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
   }
 
-  function moveSubject(
-    subjectId: string,
-    direction: ReorderDirection,
-    view: 'subjects' | 'dashboard',
-  ): void {
+  function moveSubject(subjectId: string, direction: ReorderDirection): void {
     const profile = activeProfile();
     const result = moveSubjectByDirection(profile.subjects, subjectId, direction);
     if (!result.moved) {
@@ -794,11 +841,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     persist();
 
     const focusTarget: ReorderFocusTarget = { subjectId };
-    if (view === 'subjects') {
-      renderSubjects(focusTarget);
-    } else {
-      renderDashboard(undefined, focusTarget);
-    }
+    renderSubjects(focusTarget);
 
     if (movedSubject) {
       announceReorder(
@@ -808,11 +851,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     }
   }
 
-  function reorderSubjectByIndex(
-    fromIndex: number,
-    toIndex: number,
-    view: 'subjects' | 'dashboard',
-  ): void {
+  function reorderSubjectByIndex(fromIndex: number, toIndex: number): void {
     const profile = activeProfile();
     if (
       fromIndex === toIndex ||
@@ -829,11 +868,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     markProfileMutated(profile, nowIso);
     const movedSubject = profile.subjects[toIndex];
     persist();
-    if (view === 'subjects') {
-      renderSubjects();
-    } else {
-      renderDashboard();
-    }
+    renderSubjects();
 
     if (movedSubject) {
       announceReorder(
@@ -855,25 +890,18 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       onUpdateWeight: updateSubjectWeight,
       onToggleColorPicker: toggleSubjectColorPicker,
       onUpdateColor: updateSubjectColor,
-      onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'subjects'),
+      onMoveSubject: moveSubject,
       onRemoveSubject: removeSubject,
     });
     restoreReorderFocus(el.setupSubjectsList, reorderFocus ?? null);
   }
 
-  function renderDashboard(
-    focusTarget?: ChecklistFocusTarget,
-    reorderFocus?: ReorderFocusTarget,
-  ): void {
+  function renderDashboard(focusTarget?: ChecklistFocusTarget): void {
     renderDashboardStep(
       el,
       state,
       {
         onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
-        openColorPickerSubjectId,
-        onToggleColorPicker: toggleSubjectColorPicker,
-        onUpdateColor: updateSubjectColor,
-        onMoveSubject: (subjectId, direction) => moveSubject(subjectId, direction, 'dashboard'),
         openChecklists: openDashboardChecklists,
         editingItem: editingDashboardChecklistItem,
         onToggleChecklistOpen: (subjectId, open) => {
@@ -927,12 +955,37 @@ export function createApp(options: CreateAppOptions = {}): AppController {
             checklistCallbacks.onRemove(subjectId, itemId);
             renderDashboard(nextFocus);
           },
+          onIndent: (subjectId, itemId) => {
+            const indented = checklistCallbacks.onIndent?.(subjectId, itemId) ?? false;
+            if (!indented) {
+              return false;
+            }
+            renderDashboard(
+              editingDashboardChecklistItem?.subjectId === subjectId &&
+                editingDashboardChecklistItem.itemId === itemId
+                ? { kind: 'edit-input', subjectId, itemId, idPrefix: 'card' }
+                : { kind: 'indent-button', subjectId, itemId, idPrefix: 'card' },
+            );
+            return true;
+          },
+          onOutdent: (subjectId, itemId) => {
+            const outdented = checklistCallbacks.onOutdent?.(subjectId, itemId) ?? false;
+            if (!outdented) {
+              return false;
+            }
+            renderDashboard(
+              editingDashboardChecklistItem?.subjectId === subjectId &&
+                editingDashboardChecklistItem.itemId === itemId
+                ? { kind: 'edit-input', subjectId, itemId, idPrefix: 'card' }
+                : { kind: 'outdent-button', subjectId, itemId, idPrefix: 'card' },
+            );
+            return true;
+          },
         },
       },
       toLocalDateKey(),
     );
     restoreChecklistFocus(el.dashboardSubjectsList, focusTarget);
-    restoreReorderFocus(el.dashboardSubjectsList, reorderFocus ?? null);
   }
 
   function renderEvolution(): void {
@@ -975,6 +1028,8 @@ export function createApp(options: CreateAppOptions = {}): AppController {
 
     if (state.step === 'hours') {
       renderHoursStep(el, activeProfile().weeklyHours, state.restDays.weekdays);
+    } else if (state.step === 'import-syllabus') {
+      renderImportSyllabusStep(el, importSyllabusViewState, activeProfile());
     } else if (state.step === 'subjects') {
       renderSubjects();
     } else if (state.step === 'evolution') {
@@ -1211,9 +1266,42 @@ export function createApp(options: CreateAppOptions = {}): AppController {
         setStep('subjects');
       },
       onToggleRestWeekday: handleToggleRestWeekday,
+      onOpenImportSyllabus: (weeklyHours) => {
+        importSyllabusViewState.weeklyHours = weeklyHours;
+        el.syllabusImportError.textContent = '';
+        el.syllabusImportError.classList.add('hidden');
+        el.syllabusConfirmError.textContent = '';
+        el.syllabusConfirmError.classList.add('hidden');
+        setStep('import-syllabus');
+      },
     },
     () => state.restDays.weekdays,
   );
+
+  bindImportSyllabusStepEvents(el, signal, importSyllabusViewState, {
+    getActiveProfile: () => activeProfile(),
+    onBackToHours: () => setStep('hours'),
+    onConfirmImport: (draft, weeklyHours) => {
+      const result = applySyllabusImport(state, draft, weeklyHours);
+      if (!result.ok) {
+        return result.message;
+      }
+      state = result.state;
+      openColorPickerSubjectId = null;
+      openDashboardChecklists.clear();
+      editingDashboardChecklistItem = null;
+      selectedAddColor = pickNextColor(activeProfile().subjects);
+      wasCycleCompleted = false;
+      pendingCycleCompleteModal = false;
+      importSyllabusViewState.rawJson = '';
+      importSyllabusViewState.draft = null;
+      importSyllabusViewState.warnings = [];
+      importSyllabusViewState.expandedSubjectIds.clear();
+      persist();
+      render();
+      return null;
+    },
+  });
 
   bindSubjectsStepEvents(
     el,
@@ -1235,8 +1323,7 @@ export function createApp(options: CreateAppOptions = {}): AppController {
       onChangeHours: () => setStep('hours'),
       onOpenCycleConfig: () => cycleConfigModal.open(el.btnOpenCycleConfig),
       onAddSubject: addSubject,
-      onReorderSubject: (fromIndex, toIndex) =>
-        reorderSubjectByIndex(fromIndex, toIndex, 'subjects'),
+      onReorderSubject: reorderSubjectByIndex,
       onCancelReorder: () => {
         announceReorder(el.reorderStatus, 'Reordenação cancelada.');
       },
@@ -1257,11 +1344,6 @@ export function createApp(options: CreateAppOptions = {}): AppController {
     onOpenCycleConfig: () => cycleConfigModal.open(el.btnDashboardCycleConfig),
     onRequestResetWeek: () => openResetWeekModalWithGuard(el.btnResetWeek),
     onStudySubject: (subjectId) => pomodoroModal.open(subjectId),
-    onReorderSubject: (fromIndex, toIndex) =>
-      reorderSubjectByIndex(fromIndex, toIndex, 'dashboard'),
-    onCancelReorder: () => {
-      announceReorder(el.reorderStatus, 'Reordenação cancelada.');
-    },
   });
 
   bindEvolutionStepEvents(el, signal, {
