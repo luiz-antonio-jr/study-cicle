@@ -6,17 +6,11 @@ import {
 import { formatDurationSeconds, formatMinutes, formatMultiplierValue } from '../domain/formatters';
 import { getStudyStreakSummary } from '../domain/history';
 import { getActiveProfile } from '../domain/profiles';
-import type { AppState, ReorderDirection } from '../domain/types';
+import type { AppState } from '../domain/types';
 import { type ChecklistCallbacks, createSubjectChecklistElement } from './checklist';
-import { createSubjectColorTray, createSubjectColorTrigger } from './color-picker';
 import type { AppElements } from './dom';
 import { createCheckIcon, createPlayIcon } from './icons';
 import { renderStreakKpi } from './streak-kpi';
-import {
-  bindGridDragReorder,
-  createDragHandleButton,
-  handleReorderKeyboardShortcut,
-} from './subject-reorder';
 
 export interface DashboardStepCallbacks {
   onEditHours(): void;
@@ -24,16 +18,10 @@ export interface DashboardStepCallbacks {
   onOpenCycleConfig(): void;
   onRequestResetWeek(): void;
   onStudySubject(subjectId: string): void;
-  onReorderSubject(fromIndex: number, toIndex: number): void;
-  onCancelReorder(): void;
 }
 
 export interface DashboardRenderOptions {
   onStudySubject(subjectId: string): void;
-  openColorPickerSubjectId: string | null;
-  onToggleColorPicker(subjectId: string): void;
-  onUpdateColor(subjectId: string, color: string): void;
-  onMoveSubject(subjectId: string, direction: ReorderDirection): void;
   openChecklists: ReadonlySet<string>;
   editingItem: { subjectId: string; itemId: string } | null;
   onToggleChecklistOpen(subjectId: string, open: boolean): void;
@@ -179,9 +167,6 @@ export function renderDashboardStep(
       card.classList.add('is-suggested');
       card.setAttribute('data-suggested', 'true');
     }
-    card.addEventListener('keydown', (event) => {
-      handleReorderKeyboardShortcut(event, item.id, i, totalItems, options.onMoveSubject);
-    });
 
     const accent = document.createElement('div');
     accent.className = 'subject-card-accent';
@@ -198,29 +183,11 @@ export function renderDashboardStep(
     const titleRow = document.createElement('div');
     titleRow.className = 'subject-card-title-row';
 
-    const dragHandle = createDragHandleButton({
-      subjectId: item.id,
-      subjectName: item.name,
-      index: i,
-      total: totalItems,
-      onMove: options.onMoveSubject,
-    });
-
-    const isColorOpen = options.openColorPickerSubjectId === item.id;
-    const colorTrigger = createSubjectColorTrigger({
-      subjectId: item.id,
-      subjectName: item.name,
-      currentColor: item.color,
-      isOpen: isColorOpen,
-      onToggle: options.onToggleColorPicker,
-    });
-
     const h3 = document.createElement('h3');
     h3.className = 'subject-card-name';
     h3.textContent = item.name;
+    h3.title = item.name;
 
-    titleRow.appendChild(dragHandle);
-    titleRow.appendChild(colorTrigger);
     titleRow.appendChild(h3);
 
     const badgesWrap = document.createElement('div');
@@ -357,16 +324,6 @@ export function renderDashboardStep(
 
     card.appendChild(accent);
     card.appendChild(top);
-    if (isColorOpen) {
-      card.appendChild(
-        createSubjectColorTray({
-          subjectId: item.id,
-          subjectName: item.name,
-          currentColor: item.color,
-          onSelectColor: options.onUpdateColor,
-        }),
-      );
-    }
     card.appendChild(progressWrap);
     card.appendChild(checklistEl);
     card.appendChild(footer);
@@ -379,11 +336,6 @@ export function bindDashboardStepEvents(
   signal: AbortSignal,
   callbacks: DashboardStepCallbacks,
 ): void {
-  bindGridDragReorder(el.dashboardSubjectsList, signal, {
-    onReorder: callbacks.onReorderSubject,
-    onCancel: callbacks.onCancelReorder,
-  });
-
   el.btnDashboardEditHours.addEventListener('click', callbacks.onEditHours, { signal });
   el.btnDashboardCycleConfig.addEventListener('click', callbacks.onOpenCycleConfig, { signal });
   el.btnEditCycle.addEventListener('click', callbacks.onEditCycle, { signal });

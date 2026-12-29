@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BACEN_SYLLABUS_JSON } from '../domain/__fixtures__/bacen-syllabus';
 import { MAX_STORED_SUBJECTS, STORAGE_KEY } from '../services/storage';
 import { type AppController, createApp } from './app';
 
@@ -1800,18 +1801,22 @@ describe('app integration flows', () => {
     vi.advanceTimersByTime(30_000);
     getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
 
-    // Test Escape closes an open color tray without affecting anything else
-    const dashTrigger = getRequiredElement<HTMLButtonElement>('.subject-card .subject-color-btn');
-    dashTrigger.click();
-    expect(document.querySelector('.subject-card .subject-color-tray')).not.toBeNull();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(document.querySelector('.subject-card .subject-color-tray')).toBeNull();
+    // Dashboard does not display the inline color picker button
+    expect(document.querySelector('.subject-card .subject-color-btn')).toBeNull();
 
-    // Reopen on Dashboard and switch Biology to Pink (#db2777)
-    getRequiredElement<HTMLButtonElement>('.subject-card .subject-color-btn').click();
+    // Test Escape closes an open color tray in Step 2 without affecting anything else
+    getRequiredElement<HTMLButtonElement>('#btn-edit-cycle').click();
+    getRequiredElement<HTMLButtonElement>('.setup-subject-row .subject-color-btn').click();
+    expect(document.querySelector('.setup-subject-row .subject-color-tray')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.querySelector('.setup-subject-row .subject-color-tray')).toBeNull();
+
+    // Reopen in Step 2 and switch Biology to Pink (#db2777), then return to Dashboard
+    getRequiredElement<HTMLButtonElement>('.setup-subject-row .subject-color-btn').click();
     getRequiredElement<HTMLButtonElement>(
-      '.subject-card .subject-color-tray [data-color="#db2777"]',
+      '.setup-subject-row .subject-color-tray [data-color="#db2777"]',
     ).click();
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
 
     expect(
       getRequiredElement<HTMLElement>('.subject-card .subject-card-accent').style.backgroundColor,
@@ -1972,36 +1977,32 @@ describe('app integration flows', () => {
     expect(getOrder()).toEqual(['Português', 'Matemática', 'Direito']);
   });
 
-  it('reorders subjects on dashboard and syncs distribution legend, localStorage, and live region', () => {
+  it('renders subject card header without color trigger or drag handle on dashboard', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         step: 'dashboard',
-        weeklyHours: 6,
+        weeklyHours: 10,
         subjects: [
           {
             id: 's1',
-            name: 'História',
-            difficulty: 'easy',
+            name: 'Segurança de redes, identidades e sistemas operacionais',
+            difficulty: 'medium',
             weight: 1,
             studiedSeconds: 0,
             completedPomodoros: 0,
             color: '#4f46e5',
-            checklist: [],
           },
           {
             id: 's2',
-            name: 'Geografia',
-            difficulty: 'easy',
+            name: 'Criptografia',
+            difficulty: 'medium',
             weight: 1,
             studiedSeconds: 0,
             completedPomodoros: 0,
             color: '#0d9488',
-            checklist: [],
           },
         ],
-        studySessions: [],
-        theme: 'light',
         pomodoroConfig: {
           focusMin: 25,
           shortBreakMin: 5,
@@ -2015,48 +2016,37 @@ describe('app integration flows', () => {
       alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
     });
 
-    const getCardOrder = () =>
+    const card = getRequiredElement<HTMLElement>('.subject-card[data-subject-id="s1"]');
+    const titleWrap = card.querySelector('.subject-card-top > .subject-card-title-wrap');
+    expect(titleWrap).not.toBeNull();
+
+    const titleRow = titleWrap?.querySelector(':scope > .subject-card-title-row');
+    expect(titleRow).not.toBeNull();
+    expect(titleRow?.querySelector('.subject-color-btn')).toBeNull();
+    const titleEl = titleRow?.querySelector<HTMLElement>('.subject-card-name');
+    expect(titleEl?.textContent).toBe('Segurança de redes, identidades e sistemas operacionais');
+    expect(titleEl?.title).toBe('Segurança de redes, identidades e sistemas operacionais');
+    expect(titleRow?.querySelector('.subject-drag-handle')).toBeNull();
+
+    const badgesWrap = titleWrap?.querySelector(':scope > .subject-badges');
+    expect(badgesWrap?.querySelector('.difficulty-badge')).not.toBeNull();
+    expect(badgesWrap?.querySelector('.weight-badge')).not.toBeNull();
+    expect(card.querySelector('.subject-card-top > .subject-card-allocation')).not.toBeNull();
+
+    expect(card.querySelector('.subject-drag-handle')).toBeNull();
+    expect(card.querySelector('[data-reorder-handle-id]')).toBeNull();
+
+    const footerMeta = card.querySelector('.subject-card-footer-meta');
+    expect(footerMeta?.querySelector(':scope > .subject-pomo-info')).not.toBeNull();
+
+    card.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(
       [...document.querySelectorAll('.subject-card .subject-card-name')].map(
         (el) => el.textContent,
-      );
-    const getLegendOrder = () =>
-      [...document.querySelectorAll('.distribution-legend .legend-item span:last-child')].map(
-        (el) => el.textContent,
-      );
-
-    expect(getCardOrder()).toEqual(['História', 'Geografia']);
-    expect(getLegendOrder()).toEqual(['História (50%)', 'Geografia (50%)']);
-    expect(document.querySelectorAll('.reorder-btn, [data-reorder-direction]')).toHaveLength(0);
-    expect(document.querySelectorAll('.subject-card .subject-drag-handle')).toHaveLength(2);
-
-    // Move História down via ArrowDown on its drag handle button
-    const s1Handle = getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
-    );
-    s1Handle.focus();
-    s1Handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-
-    expect(getCardOrder()).toEqual(['Geografia', 'História']);
-    expect(getLegendOrder()).toEqual(['Geografia (50%)', 'História (50%)']);
-    expect(getRequiredElement('#reorder-status').textContent).toBe(
-      'História movida para a posição 2 de 2.',
-    );
-    expect(document.activeElement).toBe(
-      getRequiredElement<HTMLButtonElement>(
-        '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
       ),
-    );
-
-    // Move História back up via Alt+ArrowUp
-    getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="s1"] [data-reorder-handle-id="s1"]',
-    ).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }));
-
-    expect(getCardOrder()).toEqual(['História', 'Geografia']);
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      profiles: Array<{ subjects: Array<{ id: string }> }>;
-    };
-    expect(persisted.profiles[0]?.subjects.map((subject) => subject.id)).toEqual(['s1', 's2']);
+    ).toEqual(['Segurança de redes, identidades e sistemas operacionais', 'Criptografia']);
   });
 
   it('highlights next suggested subject, opens Pomodoro via quick Estudar button, updates on progress/reorder, and hides when all complete', () => {
@@ -2200,9 +2190,11 @@ describe('app integration flows', () => {
       'Próxima na ordem do ciclo',
     );
 
+    getRequiredElement<HTMLButtonElement>('#btn-edit-cycle').click();
     getRequiredElement<HTMLButtonElement>(
-      '.subject-card[data-subject-id="t2"] [data-reorder-handle-id="t2"]',
+      '.setup-subject-row[data-subject-id="t2"] [data-reorder-handle-id="t2"]',
     ).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
     expect(getRequiredElement('#next-subject-name').textContent).toBe('Beta');
 
     // All completed -> callout hidden and no card highlighted
@@ -3718,5 +3710,218 @@ describe('app integration flows', () => {
       'sess-windows',
       'sess-linux',
     ]);
+  });
+
+  it('imports a syllabus via BYO-AI JSON, edits preview, shows Step 2 badges, and cascades hierarchical checklist items', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    // Step 1: set 24h and open import view
+    const hoursInput = getRequiredElement<HTMLInputElement>('#weekly-hours-input');
+    hoursInput.value = '24';
+    hoursInput.dispatchEvent(new Event('input'));
+    getRequiredElement<HTMLButtonElement>('#btn-open-import-syllabus').click();
+
+    expect(getRequiredElement('#step-import-syllabus').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#import-hours-display').textContent).toBe('24h 00min');
+    expect(getRequiredElement('#btn-header-edit').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#stepper').classList.contains('hidden')).toBe(false);
+
+    // Copy prompt with visual feedback
+    getRequiredElement<HTMLButtonElement>('#btn-copy-syllabus-prompt').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(getRequiredElement('#import-copy-status').textContent).toContain('Prompt copiado');
+
+    // Paste Markdown-fenced BACEN JSON and parse
+    const jsonTextarea = getRequiredElement<HTMLTextAreaElement>('#syllabus-json-input');
+    jsonTextarea.value = `Aqui está:\n\`\`\`json\n${JSON.stringify(BACEN_SYLLABUS_JSON)}\n\`\`\``;
+    jsonTextarea.dispatchEvent(new Event('input'));
+    getRequiredElement<HTMLButtonElement>('#btn-parse-syllabus-json').click();
+
+    expect(getRequiredElement('#syllabus-preview-section').classList.contains('hidden')).toBe(
+      false,
+    );
+    expect(getRequiredElement('#syllabus-preview-summary').textContent).toBe(
+      '12 matérias selecionadas • 142 tópicos',
+    );
+
+    // Rename cycle draft
+    const draftNameInput = getRequiredElement<HTMLInputElement>('#syllabus-draft-name');
+    draftNameInput.value = 'BACEN Segurança';
+    draftNameInput.dispatchEvent(new Event('input'));
+
+    // Uncheck the last subject (7 topics) -> 11 subjects, 135 topics
+    const subjectCards = Array.from(document.querySelectorAll('.syllabus-preview-subject'));
+    expect(subjectCards).toHaveLength(12);
+    const lastCheckbox =
+      subjectCards[11]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    lastCheckbox?.click();
+    expect(getRequiredElement('#syllabus-preview-summary').textContent).toBe(
+      '11 matérias selecionadas • 135 tópicos',
+    );
+
+    // Expand Língua Portuguesa and edit first topic + add a topic
+    const firstExpandBtn = document.querySelector<HTMLButtonElement>(
+      '.syllabus-preview-expand-btn',
+    );
+    firstExpandBtn?.click();
+    const firstTopicInput = document.querySelector<HTMLInputElement>(
+      '.syllabus-preview-topic-input',
+    );
+    expect(firstTopicInput).not.toBeNull();
+    if (firstTopicInput) {
+      firstTopicInput.value = '1. Interpretação de textos (revisado)';
+      firstTopicInput.dispatchEvent(new Event('input'));
+    }
+
+    const addTopicInput = document.querySelector<HTMLInputElement>(
+      '.syllabus-preview-add-topic-input',
+    );
+    const addTopicForm = document.querySelector<HTMLFormElement>(
+      '.syllabus-preview-add-topic-form',
+    );
+    if (addTopicInput && addTopicForm) {
+      addTopicInput.value = '7. Revisão final';
+      addTopicForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }
+    expect(getRequiredElement('#syllabus-preview-summary').textContent).toBe(
+      '11 matérias selecionadas • 136 tópicos',
+    );
+
+    // Confirm import -> navigates to Step 2 with topic count badges and renamed active profile
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-syllabus-import').click();
+    expect(getRequiredElement('#step-subjects').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#profile-switcher-name').textContent).toBe('BACEN Segurança');
+    expect(getRequiredElement('#setup-hours-display').textContent).toBe('24h 00min');
+    expect(getRequiredElement('#setup-subject-count').textContent).toBe('11');
+    const firstBadge = document.querySelector('.setup-subject-topics-badge');
+    expect(firstBadge?.textContent).toBe('21 tópicos');
+
+    // Navigate to Dashboard and verify header visibility
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#step-dashboard').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#stepper').classList.contains('hidden')).toBe(true);
+    expect(getRequiredElement('#header-actions').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement('#btn-header-edit').classList.contains('hidden')).toBe(false);
+
+    // Open Língua Portuguesa checklist and verify hierarchical indent + cascading checkbox + indeterminate
+    const firstChecklist = document.querySelector<HTMLDetailsElement>('.subject-checklist--card');
+    expect(firstChecklist).not.toBeNull();
+    if (!firstChecklist) {
+      return;
+    }
+    firstChecklist.open = true;
+    const getFirstItems = () =>
+      Array.from(
+        document
+          .querySelector<HTMLDetailsElement>('.subject-checklist--card')
+          ?.querySelectorAll<HTMLElement>('.checklist-item') ?? [],
+      );
+    const items = getFirstItems();
+    expect(items).toHaveLength(21);
+    expect(items[0]?.getAttribute('data-indent')).toBe('0');
+    expect(items[4]?.getAttribute('data-indent')).toBe('1'); // 4.1
+    expect(items[5]?.getAttribute('data-indent')).toBe('1'); // 4.2
+
+    // Check child 4.1 -> parent 4 becomes indeterminate
+    const child41Checkbox = items[4]?.querySelector<HTMLInputElement>('.checklist-checkbox');
+    child41Checkbox?.click();
+    const updatedItems1 = getFirstItems();
+    const parent4Checkbox =
+      updatedItems1[3]?.querySelector<HTMLInputElement>('.checklist-checkbox');
+    expect(parent4Checkbox?.checked).toBe(false);
+    expect(parent4Checkbox?.indeterminate).toBe(true);
+
+    // Toggle indeterminate parent 4 -> checks parent 4 and all children (4.1, 4.2)
+    parent4Checkbox?.click();
+    const updatedItems2 = getFirstItems();
+    expect(updatedItems2[3]?.querySelector<HTMLInputElement>('.checklist-checkbox')?.checked).toBe(
+      true,
+    );
+    expect(updatedItems2[4]?.querySelector<HTMLInputElement>('.checklist-checkbox')?.checked).toBe(
+      true,
+    );
+    expect(updatedItems2[5]?.querySelector<HTMLInputElement>('.checklist-checkbox')?.checked).toBe(
+      true,
+    );
+
+    // Test manual indent button on item 1 (index 1) -> becomes indent 1
+    const indentBtn = updatedItems2[1]?.querySelector<HTMLButtonElement>(
+      '[data-checklist-action="indent"]',
+    );
+    indentBtn?.click();
+    const updatedItems3 = getFirstItems();
+    expect(updatedItems3[1]?.getAttribute('data-indent')).toBe('1');
+
+    // Verify Tab / Shift+Tab while editing indents/outdents item 1
+    const editBtn = updatedItems3[1]?.querySelector<HTMLButtonElement>(
+      '[data-checklist-action="edit"]',
+    );
+    editBtn?.click();
+    const editInput = document
+      .querySelector<HTMLDetailsElement>('.subject-checklist--card')
+      ?.querySelector<HTMLInputElement>('.checklist-edit-input');
+    expect(editInput).not.toBeNull();
+    editInput?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    const editForm = document
+      .querySelector<HTMLDetailsElement>('.subject-checklist--card')
+      ?.querySelector<HTMLElement>('.checklist-edit-form');
+    expect(editForm?.getAttribute('data-indent')).toBe('0');
+  });
+
+  it('creates a new profile on syllabus import when the active profile already has subjects', () => {
+    app = createApp({
+      alarmService: { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) },
+    });
+
+    // Populate initial profile
+    getRequiredElement<HTMLButtonElement>('#hours-form button[type="submit"]').click();
+    const nameInput = getRequiredElement<HTMLInputElement>('#subject-name-input');
+    nameInput.value = 'Matéria Original';
+    getRequiredElement<HTMLButtonElement>('#btn-add-subject').click();
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+
+    // Navigate back to Step 1 and import syllabus with 30h (without mutating original 20h profile)
+    getRequiredElement<HTMLButtonElement>('#btn-dashboard-edit-hours').click();
+    const hoursInput = getRequiredElement<HTMLInputElement>('#weekly-hours-input');
+    hoursInput.value = '30';
+    hoursInput.dispatchEvent(new Event('input'));
+    getRequiredElement<HTMLButtonElement>('#btn-open-import-syllabus').click();
+
+    expect(getRequiredElement('#syllabus-target-info').textContent).toBe('');
+    const jsonTextarea = getRequiredElement<HTMLTextAreaElement>('#syllabus-json-input');
+    jsonTextarea.value = JSON.stringify({
+      format: 'study-cycle-syllabus',
+      version: 1,
+      name: 'Novo Concurso',
+      subjects: [{ name: 'Direito Administrativo', weight: 2, topics: ['1. Atos'] }],
+    });
+    getRequiredElement<HTMLButtonElement>('#btn-parse-syllabus-json').click();
+    expect(getRequiredElement('#syllabus-target-info').textContent).toContain(
+      'um novo perfil será criado automaticamente',
+    );
+
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-syllabus-import').click();
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      profiles: Array<{ name: string; weeklyHours: number; subjects: Array<{ name: string }> }>;
+      activeProfileId: string;
+    };
+    expect(persisted.profiles).toHaveLength(2);
+    expect(persisted.profiles[0]?.weeklyHours).toBe(20);
+    expect(persisted.profiles[0]?.subjects.map((s) => s.name)).toEqual(['Matéria Original']);
+    expect(persisted.profiles[1]?.name).toBe('Novo Concurso');
+    expect(persisted.profiles[1]?.weeklyHours).toBe(30);
+    expect(persisted.profiles[1]?.subjects.map((s) => s.name)).toEqual(['Direito Administrativo']);
   });
 });

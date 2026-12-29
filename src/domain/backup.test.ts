@@ -497,4 +497,73 @@ describe('CRDT backup merge', () => {
     expect(result.summary.profilesAdded).toBe(1);
     expect(result.summary.subjectsAdded).toBe(1);
   });
+
+  it('validates, preserves, and merges optional checklist indent and 300-char text', () => {
+    const longText = 'T'.repeat(290);
+    const local = makeState({
+      profiles: [
+        {
+          id: 'prof-main',
+          name: 'Concurso',
+          weeklyHours: 20,
+          subjects: [
+            makeSubject({
+              id: 'subj-1',
+              name: 'Direito',
+              checklist: [
+                {
+                  id: 'c-parent',
+                  text: '1. Pai',
+                  done: false,
+                  updatedAt: '2026-03-01T10:00:00.000Z',
+                },
+                {
+                  id: 'c-child',
+                  text: longText,
+                  done: false,
+                  indent: 1,
+                  updatedAt: '2026-03-01T10:00:00.000Z',
+                },
+              ],
+            }),
+          ],
+          cycleConfig: getDefaultCycleConfig(),
+          currentCycleId: 'cycle-1',
+          cycleResetAt: '2026-03-09T00:00:00.000Z',
+          subjectOrderUpdatedAt: '2026-03-01T10:00:00.000Z',
+          updatedAt: '2026-03-01T10:00:00.000Z',
+        },
+      ],
+    });
+
+    const serialized = serializeBackup(local, '2026-03-10T12:00:00.000Z');
+    const parsed = parseAndValidateBackup(serialized);
+    expect(parsed.valid).toBe(true);
+    if (!parsed.valid) {
+      return;
+    }
+    expect(parsed.payload.data.profiles[0]?.subjects[0]?.checklist[1]?.indent).toBe(1);
+    expect(parsed.payload.data.profiles[0]?.subjects[0]?.checklist[1]?.text).toHaveLength(290);
+
+    // Invalid indent values must be rejected
+    const badIndentPayload = JSON.parse(serialized) as {
+      data: { profiles: Array<{ subjects: Array<{ checklist: Array<Record<string, unknown>> }> }> };
+    };
+    const badItem = badIndentPayload.data.profiles[0]?.subjects[0]?.checklist[1];
+    if (badItem) {
+      badItem.indent = 3;
+    }
+    expect(parseAndValidateBackup(JSON.stringify(badIndentPayload)).valid).toBe(false);
+
+    // Changing only indent with newer updatedAt counts as a checklist update during merge
+    const incomingState = structuredClone(local);
+    const incomingChild = incomingState.profiles[0]?.subjects[0]?.checklist[1];
+    if (incomingChild) {
+      incomingChild.indent = 2;
+      incomingChild.updatedAt = '2026-03-10T15:00:00.000Z';
+    }
+    const merged = mergeAppStateWithBackup(local, createBackupPayload(incomingState));
+    expect(merged.state.profiles[0]?.subjects[0]?.checklist[1]?.indent).toBe(2);
+    expect(merged.summary.checklistItemsUpdated).toBe(1);
+  });
 });

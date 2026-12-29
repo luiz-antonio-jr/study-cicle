@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { CHECKLIST_ITEM_MAX_LENGTH } from '../domain/checklist';
 import { getDefaultCycleConfig } from '../domain/cycle';
 import { EPOCH_ISO } from '../domain/ids';
 import { DEFAULT_PROFILE_NAME } from '../domain/profiles';
@@ -134,7 +135,7 @@ describe('storage', () => {
   });
 
   it('sanitizes malformed checklist entries and deduplicates ids on subject load', () => {
-    const longTask = 'T'.repeat(200);
+    const longTask = 'T'.repeat(CHECKLIST_ITEM_MAX_LENGTH + 40);
     const sanitized = sanitizeSubject(
       {
         id: 'subj-chk',
@@ -156,7 +157,12 @@ describe('storage', () => {
 
     expect(sanitized?.checklist).toEqual([
       { id: 'c1', text: 'Ler capítulo 1', done: true, updatedAt: EPOCH_ISO },
-      { id: 'c1-3', text: 'T'.repeat(160), done: false, updatedAt: EPOCH_ISO },
+      {
+        id: 'c1-3',
+        text: 'T'.repeat(CHECKLIST_ITEM_MAX_LENGTH),
+        done: false,
+        updatedAt: EPOCH_ISO,
+      },
     ]);
 
     expect(
@@ -554,5 +560,46 @@ describe('storage', () => {
     expect(loadState(broken).schemaVersion).toBe(2);
     expect(saveState(getDefaultState(), broken)).toBe(false);
     expect(clearState(broken)).toBe(false);
+  });
+
+  it('preserves checklist indent 1|2 and 300-char text while keeping legacy flat items valid', () => {
+    const longTopic = 'L'.repeat(285);
+    const sanitized = sanitizeSubject(
+      {
+        id: 'subj-hier',
+        name: 'Português',
+        difficulty: 'medium',
+        weight: 1,
+        studiedSeconds: 0,
+        completedPomodoros: 0,
+        color: '#4f46e5',
+        checklist: [
+          { id: 'i0', text: '1. Pai', done: false, updatedAt: EPOCH_ISO },
+          { id: 'i1', text: longTopic, done: false, indent: 1, updatedAt: EPOCH_ISO },
+          { id: 'i2', text: '1.1.1 Neto', done: true, indent: 2, updatedAt: EPOCH_ISO },
+          { id: 'i3', text: '1.2 Inválido', done: false, indent: 5, updatedAt: EPOCH_ISO },
+        ],
+      },
+      0,
+    );
+
+    expect(sanitized?.checklist).toEqual([
+      { id: 'i0', text: '1. Pai', done: false, updatedAt: EPOCH_ISO },
+      { id: 'i1', text: longTopic, done: false, indent: 1, updatedAt: EPOCH_ISO },
+      { id: 'i2', text: '1.1.1 Neto', done: true, indent: 2, updatedAt: EPOCH_ISO },
+      { id: 'i3', text: '1.2 Inválido', done: false, updatedAt: EPOCH_ISO },
+    ]);
+  });
+
+  it('falls back from ephemeral import-syllabus step when loading persisted state', () => {
+    const defaultState = getDefaultState();
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        ...defaultState,
+        step: 'import-syllabus',
+      }),
+    });
+    const loaded = loadState(storage);
+    expect(loaded.step).toBe('hours');
   });
 });

@@ -1,5 +1,6 @@
 import {
   CHECKLIST_ITEM_MAX_LENGTH,
+  getChecklistItemIndent,
   MAX_CHECKLIST_ID_LENGTH,
   MAX_CHECKLIST_ITEMS,
 } from './checklist';
@@ -222,6 +223,17 @@ function validateChecklistItems(
         message: `Data de atualização inválida no item de checklist #${i + 1} da matéria "${subjectName}".`,
       };
     }
+    if (
+      entry.indent !== undefined &&
+      entry.indent !== 0 &&
+      entry.indent !== 1 &&
+      entry.indent !== 2
+    ) {
+      return {
+        valid: false,
+        message: `Nível de recuo inválido no item de checklist #${i + 1} da matéria "${subjectName}".`,
+      };
+    }
     const id = entry.id.trim();
     if (seen.has(id)) {
       return {
@@ -230,12 +242,16 @@ function validateChecklistItems(
       };
     }
     seen.add(id);
-    items.push({
+    const item: ChecklistItem = {
       id,
       text: entry.text.trim(),
       done: entry.done,
       updatedAt: normalizeIsoTimestamp(entry.updatedAt),
-    });
+    };
+    if (entry.indent === 1 || entry.indent === 2) {
+      item.indent = entry.indent;
+    }
+    items.push(item);
   }
   return { valid: true, items };
 }
@@ -825,7 +841,12 @@ function isDeletedByTombstone(
 }
 
 function checklistItemsDiffer(a: ChecklistItem, b: ChecklistItem): boolean {
-  return a.text !== b.text || a.done !== b.done || a.updatedAt !== b.updatedAt;
+  return (
+    a.text !== b.text ||
+    a.done !== b.done ||
+    a.updatedAt !== b.updatedAt ||
+    getChecklistItemIndent(a) !== getChecklistItemIndent(b)
+  );
 }
 
 function mergeChecklists(

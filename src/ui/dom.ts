@@ -30,6 +30,31 @@ export interface AppElements {
   presetChips: NodeListOf<HTMLButtonElement>;
   hoursRestWeekdayButtons: NodeListOf<HTMLButtonElement>;
   hoursRestHint: HTMLElement;
+  btnOpenImportSyllabus: HTMLButtonElement;
+
+  // Step 1B: Import Syllabus
+  importHoursDisplay: HTMLElement;
+  btnImportChangeHours: HTMLButtonElement;
+  btnCopySyllabusPrompt: HTMLButtonElement;
+  importCopyStatus: HTMLElement;
+  importPromptPreview: HTMLElement;
+  syllabusJsonInput: HTMLTextAreaElement;
+  syllabusJsonFile: HTMLInputElement;
+  btnUploadSyllabusJson: HTMLButtonElement;
+  btnClearSyllabusJson: HTMLButtonElement;
+  btnParseSyllabusJson: HTMLButtonElement;
+  syllabusImportError: HTMLElement;
+  syllabusImportWarnings: HTMLElement;
+  syllabusPreviewSection: HTMLElement;
+  syllabusTargetInfo: HTMLElement;
+  syllabusDraftName: HTMLInputElement;
+  syllabusPreviewSummary: HTMLElement;
+  btnPreviewSelectAll: HTMLButtonElement;
+  btnPreviewDeselectAll: HTMLButtonElement;
+  syllabusPreviewList: HTMLElement;
+  syllabusConfirmError: HTMLElement;
+  btnImportBackHours: HTMLButtonElement;
+  btnConfirmSyllabusImport: HTMLButtonElement;
 
   // Step 2
   setupHoursDisplay: HTMLElement;
@@ -283,6 +308,7 @@ export function queryAppElements(root: Document = document): AppElements {
       subjects: getById<HTMLElement>(root, 'step-subjects'),
       dashboard: getById<HTMLElement>(root, 'step-dashboard'),
       evolution: getById<HTMLElement>(root, 'step-evolution'),
+      'import-syllabus': getById<HTMLElement>(root, 'step-import-syllabus'),
     },
 
     hoursForm: getById<HTMLFormElement>(root, 'hours-form'),
@@ -293,6 +319,30 @@ export function queryAppElements(root: Document = document): AppElements {
       '#hours-rest-weekdays [data-rest-weekday]',
     ),
     hoursRestHint: getById<HTMLElement>(root, 'hours-rest-hint'),
+    btnOpenImportSyllabus: getById<HTMLButtonElement>(root, 'btn-open-import-syllabus'),
+
+    importHoursDisplay: getById<HTMLElement>(root, 'import-hours-display'),
+    btnImportChangeHours: getById<HTMLButtonElement>(root, 'btn-import-change-hours'),
+    btnCopySyllabusPrompt: getById<HTMLButtonElement>(root, 'btn-copy-syllabus-prompt'),
+    importCopyStatus: getById<HTMLElement>(root, 'import-copy-status'),
+    importPromptPreview: getById<HTMLElement>(root, 'import-prompt-preview'),
+    syllabusJsonInput: getById<HTMLTextAreaElement>(root, 'syllabus-json-input'),
+    syllabusJsonFile: getById<HTMLInputElement>(root, 'syllabus-json-file'),
+    btnUploadSyllabusJson: getById<HTMLButtonElement>(root, 'btn-upload-syllabus-json'),
+    btnClearSyllabusJson: getById<HTMLButtonElement>(root, 'btn-clear-syllabus-json'),
+    btnParseSyllabusJson: getById<HTMLButtonElement>(root, 'btn-parse-syllabus-json'),
+    syllabusImportError: getById<HTMLElement>(root, 'syllabus-import-error'),
+    syllabusImportWarnings: getById<HTMLElement>(root, 'syllabus-import-warnings'),
+    syllabusPreviewSection: getById<HTMLElement>(root, 'syllabus-preview-section'),
+    syllabusTargetInfo: getById<HTMLElement>(root, 'syllabus-target-info'),
+    syllabusDraftName: getById<HTMLInputElement>(root, 'syllabus-draft-name'),
+    syllabusPreviewSummary: getById<HTMLElement>(root, 'syllabus-preview-summary'),
+    btnPreviewSelectAll: getById<HTMLButtonElement>(root, 'btn-preview-select-all'),
+    btnPreviewDeselectAll: getById<HTMLButtonElement>(root, 'btn-preview-deselect-all'),
+    syllabusPreviewList: getById<HTMLElement>(root, 'syllabus-preview-list'),
+    syllabusConfirmError: getById<HTMLElement>(root, 'syllabus-confirm-error'),
+    btnImportBackHours: getById<HTMLButtonElement>(root, 'btn-import-back-hours'),
+    btnConfirmSyllabusImport: getById<HTMLButtonElement>(root, 'btn-confirm-syllabus-import'),
 
     setupHoursDisplay: getById<HTMLElement>(root, 'setup-hours-display'),
     btnChangeHours: getById<HTMLButtonElement>(root, 'btn-change-hours'),
