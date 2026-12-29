@@ -1233,6 +1233,7 @@ body.is-reordering-subjects * {
 .setup-subject-name {
   font-weight: 600;
   font-size: 0.96rem;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4839,6 +4840,7 @@ body.is-reordering-subjects * {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
