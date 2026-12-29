@@ -195,5 +195,5 @@ npm run preview
 O acompanhamento de tarefas, melhorias e bugs é feito no formato Kanban usando **GitHub Issues**, **labels** (`status:*`, `priority:*`, `area:*`) e este roadmap versionado no repositório:
 
 - **Quadro resumido:** [ROADMAP.md](./ROADMAP.md)
-- **Cards no GitHub Issues:** [Issues do repositório](https://github.com/luiz-antonio-jr/study-cicle/issues)
-- **Board visual (Projects):** [Aba Projects](https://github.com/luiz-antonio-jr/study-cicle/projects)
+- **Cards no GitHub Issues:** [Issues do repositório](https://github.com/luiz-antonio-jr/study-cycle/issues)
+- **Board visual (Projects):** [Aba Projects](https://github.com/luiz-antonio-jr/study-cycle/projects)
