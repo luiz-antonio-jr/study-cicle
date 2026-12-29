@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   addSubject,
   attachPageErrorTracker,
@@ -407,5 +407,157 @@ test.describe('Study Cycle E2E flows', () => {
     await expect(reloadedItems.nth(1)).toHaveAttribute('data-indent', '1');
     await expect(reloadedItems.nth(0).locator('.checklist-checkbox')).toBeChecked();
     await expect(reloadedItems.nth(2).locator('.checklist-checkbox')).toBeChecked();
+  });
+
+  test('renders long setup subject names without overlapping controls or preview on desktop and mobile', async ({
+    page,
+  }) => {
+    const rectsDoNotOverlap = (
+      a: { x: number; y: number; width: number; height: number },
+      b: { x: number; y: number; width: number; height: number },
+    ): boolean =>
+      a.x + a.width <= b.x + 1 ||
+      b.x + b.width <= a.x + 1 ||
+      a.y + a.height <= b.y + 1 ||
+      b.y + b.height <= a.y + 1;
+
+    const assertSetupRowsDoNotOverlap = async (
+      targetPage: Page,
+      options: { expectSingleRowDesktop: boolean },
+    ): Promise<void> => {
+      const rows = targetPage.locator('#setup-subjects-list li.setup-subject-row');
+      const count = await rows.count();
+      expect(count).toBe(4);
+
+      for (let i = 0; i < count; i += 1) {
+        const row = rows.nth(i);
+        const mainEl = row.locator('.setup-subject-main');
+        const nameEl = row.locator('.setup-subject-name');
+        const controlsEl = row.locator('.setup-subject-controls');
+        const previewEl = row.locator('.setup-subject-preview');
+        const removeEl = row.locator('.icon-btn.danger');
+
+        const [rowBox, mainBox, nameBox, controlsBox, previewBox, removeBox] = await Promise.all([
+          row.boundingBox(),
+          mainEl.boundingBox(),
+          nameEl.boundingBox(),
+          controlsEl.boundingBox(),
+          previewEl.boundingBox(),
+          removeEl.boundingBox(),
+        ]);
+
+        expect(rowBox).not.toBeNull();
+        expect(mainBox).not.toBeNull();
+        expect(nameBox).not.toBeNull();
+        expect(controlsBox).not.toBeNull();
+        expect(previewBox).not.toBeNull();
+        expect(removeBox).not.toBeNull();
+
+        if (!rowBox || !mainBox || !nameBox || !controlsBox || !previewBox || !removeBox) {
+          continue;
+        }
+
+        expect(nameBox.x).toBeGreaterThanOrEqual(rowBox.x - 1);
+        expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width + 1);
+        expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
+        expect(rectsDoNotOverlap(nameBox, controlsBox)).toBe(true);
+        expect(rectsDoNotOverlap(nameBox, previewBox)).toBe(true);
+        expect(rectsDoNotOverlap(nameBox, removeBox)).toBe(true);
+
+        const truncationInfo = await nameEl.evaluate((el) => {
+          const style = window.getComputedStyle(el);
+          return {
+            overflowX: style.overflowX,
+            textOverflow: style.textOverflow,
+            whiteSpace: style.whiteSpace,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            text: el.textContent ?? '',
+            title: el.getAttribute('title') ?? '',
+          };
+        });
+
+        expect(truncationInfo.overflowX).toBe('hidden');
+        expect(truncationInfo.textOverflow).toBe('ellipsis');
+        expect(truncationInfo.whiteSpace).toBe('nowrap');
+        expect(truncationInfo.title).toBe(truncationInfo.text);
+
+        if (options.expectSingleRowDesktop) {
+          expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(controlsBox.x + 1);
+          if (i >= 1) {
+            expect(truncationInfo.scrollWidth).toBeGreaterThan(truncationInfo.clientWidth);
+          }
+        }
+      }
+    };
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await page.locator('#weekly-hours-input').fill('16');
+    await page.locator('#btn-open-import-syllabus').click();
+    await expect(page.locator('#step-import-syllabus')).toBeVisible();
+
+    const payload = {
+      format: 'study-cycle-syllabus',
+      version: 1,
+      name: 'Edital Layout',
+      subjects: [
+        {
+          name: 'Língua Portuguesa',
+          weight: 2,
+          topics: ['1. Interpretação', '2. Coesão', '3. Sintaxe'],
+        },
+        {
+          name: '1. Gestão de ameaças, vulnerabilidades e incidentes cibernéticos',
+          weight: 2,
+          topics: ['1.1 Análise de risco', '1.2 Resposta a incidentes'],
+        },
+        {
+          name: '2. Defesa cibernética, inteligência de ameaças e resposta a incidentes',
+          weight: 2,
+          topics: ['2.1 Monitoramento contínuo', '2.2 Forense digital'],
+        },
+        {
+          name: 'SegurancaDeAplicacoesDesenvolvimentoSeguroECodigoMaliciosoSemEspacosNoTitulo',
+          weight: 1,
+          topics: ['1. Revisão de código seguro'],
+        },
+      ],
+    };
+
+    await page.locator('#syllabus-json-input').fill(JSON.stringify(payload));
+    await page.locator('#btn-parse-syllabus-json').click();
+    await expect(page.locator('#syllabus-preview-section')).toBeVisible();
+    await page.locator('#btn-confirm-syllabus-import').click();
+    await expect(page.locator('#step-subjects')).toBeVisible();
+
+    await assertSetupRowsDoNotOverlap(page, { expectSingleRowDesktop: true });
+
+    // Open color picker tray on the first row and ensure it renders cleanly below the row content
+    const firstRow = page.locator('#setup-subjects-list li.setup-subject-row').first();
+    await firstRow.locator('.subject-color-btn').click();
+    const colorTray = firstRow.locator('.subject-color-tray');
+    await expect(colorTray).toBeVisible();
+
+    const [trayBox, firstControlsBox, firstPreviewBox] = await Promise.all([
+      colorTray.boundingBox(),
+      firstRow.locator('.setup-subject-controls').boundingBox(),
+      firstRow.locator('.setup-subject-preview').boundingBox(),
+    ]);
+    expect(trayBox).not.toBeNull();
+    expect(firstControlsBox).not.toBeNull();
+    expect(firstPreviewBox).not.toBeNull();
+    if (trayBox && firstControlsBox && firstPreviewBox) {
+      expect(trayBox.y).toBeGreaterThanOrEqual(firstControlsBox.y + firstControlsBox.height - 1);
+      expect(trayBox.y).toBeGreaterThanOrEqual(firstPreviewBox.y + firstPreviewBox.height - 1);
+      expect(rectsDoNotOverlap(trayBox, firstControlsBox)).toBe(true);
+      expect(rectsDoNotOverlap(trayBox, firstPreviewBox)).toBe(true);
+    }
+
+    await firstRow.locator('.subject-color-btn').click();
+    await expect(colorTray).toBeHidden();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertSetupRowsDoNotOverlap(page, { expectSingleRowDesktop: false });
   });
 });
