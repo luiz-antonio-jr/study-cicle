@@ -9,8 +9,12 @@ use std::ffi::OsStr;
 
 #[cfg(any(target_os = "linux", test))]
 use std::fs::{self, DirBuilder, OpenOptions};
+#[cfg(not(any(target_os = "linux", test)))]
+use std::fs::{self, OpenOptions};
 #[cfg(any(target_os = "linux", test))]
 use std::io::{self, Read, Write};
+#[cfg(not(any(target_os = "linux", test)))]
+use std::io::Write;
 #[cfg(any(target_os = "linux", test))]
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 #[cfg(any(target_os = "linux", test))]
@@ -20,6 +24,8 @@ use std::sync::atomic::AtomicU64;
 static TEMP_FILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 const MAX_CONCURRENT_CHILDREN: usize = 4;
+pub const MAX_BACKUP_BYTES: usize = 5 * 1024 * 1024;
+const MAX_BACKUP_FILENAME_LENGTH: usize = 80;
 const CHILD_REAP_TIMEOUT: Duration = Duration::from_secs(15);
 const CHILD_REAP_POLL_INTERVAL: Duration = Duration::from_millis(50);
 static ACTIVE_CHILDREN: AtomicUsize = AtomicUsize::new(0);
@@ -329,6 +335,88 @@ pub fn write_private_alarm_file(dir: &Path, filename: &str, data: &[u8]) -> io::
     Ok(target)
 }
 
+/// Validates and sanitizes a backup filename to ASCII `[A-Za-z0-9_-]` + `.json`.
+pub fn sanitize_backup_filename(name: &str) -> Result<String, String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_BACKUP_FILENAME_LENGTH {
+        return Err("Nome de arquivo de backup inválido.".to_string());
+    }
+    if trimmed.starts_with('.')
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+        || trimmed.contains('\0')
+    {
+        return Err("Nome de arquivo de backup contém caracteres não permitidos.".to_string());
+    }
+    let Some(stem) = trimmed.strip_suffix(".json") else {
+        return Err("O arquivo de backup precisa ter extensão .json.".to_string());
+    };
+    if stem.is_empty()
+        || !stem
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        return Err("Nome de arquivo de backup contém caracteres inválidos.".to_string());
+    }
+    Ok(format!("{stem}.json"))
+}
+
+/// Writes a validated JSON backup to `dir` without overwriting existing files or following symlinks.
+pub fn write_unique_backup_file(
+    dir: &Path,
+    filename: &str,
+    content: &str,
+) -> Result<PathBuf, String> {
+    if content.len() > MAX_BACKUP_BYTES {
+        return Err("O backup excede o limite máximo de 5 MB.".to_string());
+    }
+    if serde_json::from_str::<serde_json::Value>(content).is_err() {
+        return Err("Conteúdo JSON de backup inválido.".to_string());
+    }
+
+    let safe_name = sanitize_backup_filename(filename)?;
+    let dir_meta =
+        fs::symlink_metadata(dir).map_err(|_| "Pasta de destino inacessível.".to_string())?;
+    if !dir_meta.is_dir() {
+        return Err("Pasta de destino inválida para salvar o backup.".to_string());
+    }
+
+    let stem = safe_name.strip_suffix(".json").unwrap_or("backup");
+    for suffix in 1..=99u32 {
+        let candidate_name = if suffix == 1 {
+            safe_name.clone()
+        } else {
+            format!("{stem}-{suffix}.json")
+        };
+        let target = dir.join(&candidate_name);
+
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+
+        match options.open(&target) {
+            Ok(mut file) => {
+                if file
+                    .write_all(content.as_bytes())
+                    .and_then(|()| file.sync_all())
+                    .is_err()
+                {
+                    drop(file);
+                    let _ = fs::remove_file(&target);
+                    return Err("Não foi possível gravar o arquivo de backup.".to_string());
+                }
+                return Ok(target);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err("Não foi possível criar o arquivo de backup.".to_string()),
+        }
+    }
+
+    Err("Não foi possível encontrar um nome disponível para salvar o backup.".to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -523,5 +611,66 @@ mod tests {
         assert!(!real_dir.join("alarm.wav").exists());
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn sanitize_backup_filename_accepts_safe_names_and_rejects_traversal() {
+        assert_eq!(
+            sanitize_backup_filename("ciclo-de-estudos-backup-2026-12-28.json"),
+            Ok("ciclo-de-estudos-backup-2026-12-28.json".to_string())
+        );
+        assert!(sanitize_backup_filename("../evil.json").is_err());
+        assert!(sanitize_backup_filename("sub/backup.json").is_err());
+        assert!(sanitize_backup_filename("sub\\backup.json").is_err());
+        assert!(sanitize_backup_filename(".hidden.json").is_err());
+        assert!(sanitize_backup_filename("backup.txt").is_err());
+        assert!(sanitize_backup_filename("backup with spaces.json").is_err());
+        assert!(sanitize_backup_filename("").is_err());
+        assert!(sanitize_backup_filename(&format!("{}.json", "a".repeat(85))).is_err());
+    }
+
+    #[test]
+    fn write_unique_backup_file_avoids_collisions_and_rejects_bad_payloads() {
+        let dir = unique_test_dir("backup-ok");
+        fs::create_dir_all(&dir).expect("create test backup dir");
+
+        let valid_json = r#"{"format":"study-cycle-backup","schemaVersion":2}"#;
+        let first =
+            write_unique_backup_file(&dir, "backup-2026-12-28.json", valid_json).expect("first");
+        let second =
+            write_unique_backup_file(&dir, "backup-2026-12-28.json", valid_json).expect("second");
+
+        assert_eq!(first, dir.join("backup-2026-12-28.json"));
+        assert_eq!(second, dir.join("backup-2026-12-28-2.json"));
+        assert_eq!(fs::read_to_string(&first).expect("read first"), valid_json);
+        assert_eq!(fs::read_to_string(&second).expect("read second"), valid_json);
+
+        assert!(write_unique_backup_file(&dir, "bad.json", "{not-json").is_err());
+        assert!(
+            write_unique_backup_file(&dir, "huge.json", &format!("\"{}\"", "x".repeat(MAX_BACKUP_BYTES)))
+                .is_err()
+        );
+        assert!(write_unique_backup_file(&dir, "../escape.json", valid_json).is_err());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_unique_backup_file_skips_existing_symlink_without_overwriting_target() {
+        let dir = unique_test_dir("backup-symlink");
+        fs::create_dir_all(&dir).expect("create test backup dir");
+        let victim = dir.join("victim.txt");
+        fs::write(&victim, "original").expect("write victim");
+        let link = dir.join("backup-2026-12-28.json");
+        std::os::unix::fs::symlink(&victim, &link).expect("create symlink");
+
+        let valid_json = r#"{"ok":true}"#;
+        let saved =
+            write_unique_backup_file(&dir, "backup-2026-12-28.json", valid_json).expect("saved");
+        assert_eq!(saved, dir.join("backup-2026-12-28-2.json"));
+        assert_eq!(fs::read_to_string(&victim).expect("read victim"), "original");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

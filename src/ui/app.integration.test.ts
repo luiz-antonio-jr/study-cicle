@@ -72,10 +72,10 @@ describe('app integration flows', () => {
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
       step: string;
-      weeklyHours: number;
+      profiles: Array<{ weeklyHours: number }>;
     };
     expect(persisted.step).toBe('subjects');
-    expect(persisted.weeklyHours).toBe(12.5);
+    expect(persisted.profiles[0]?.weeklyHours).toBe(12.5);
   });
 
   it('manages subjects: validates empty/duplicate names, updates difficulty/weight, and removes', () => {
@@ -183,8 +183,7 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#kpi-pomodoro-total').textContent).toBe('2 pomodoros concluídos');
     expect(document.querySelectorAll('.distribution-segment').length).toBe(1);
 
-    // Verify updated button labels and open Resetar semana modal: cancel, Escape, then confirm
-    expect(getRequiredElement('#btn-header-reset').textContent).toBe('Resetar semana');
+    // Verify reset week button opens modal: cancel, Escape, then confirm
     expect(getRequiredElement('#btn-reset-week').textContent).toBe('Resetar semana');
 
     getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
@@ -196,7 +195,7 @@ describe('app integration flows', () => {
     expect(resetModal.classList.contains('hidden')).toBe(true);
     expect(getRequiredElement('#kpi-studied-time').textContent).toBe('1h 00min');
 
-    getRequiredElement<HTMLButtonElement>('#btn-header-reset').click();
+    getRequiredElement<HTMLButtonElement>('#btn-reset-week').click();
     expect(resetModal.classList.contains('hidden')).toBe(false);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(resetModal.classList.contains('hidden')).toBe(true);
@@ -454,10 +453,12 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      profiles: Array<{
+        subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      }>;
     };
-    expect(persisted.subjects[0]?.studiedSeconds).toBe(3625);
-    expect(persisted.subjects[0]?.completedPomodoros).toBe(3);
+    expect(persisted.profiles[0]?.subjects[0]?.studiedSeconds).toBe(3625);
+    expect(persisted.profiles[0]?.subjects[0]?.completedPomodoros).toBe(3);
 
     const card = getRequiredElement<HTMLElement>('.subject-card');
     expect(card.classList.contains('completed')).toBe(true);
@@ -670,10 +671,12 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#pomodoro-modal').classList.contains('hidden')).toBe(true);
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      profiles: Array<{
+        subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      }>;
     };
-    expect(persisted.subjects[0]?.studiedSeconds).toBe(85);
-    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+    expect(persisted.profiles[0]?.subjects[0]?.studiedSeconds).toBe(85);
+    expect(persisted.profiles[0]?.subjects[0]?.completedPomodoros).toBe(1);
   });
 
   it('flushes overtime focus seconds when switching to break via completion banner', () => {
@@ -725,10 +728,12 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#pomo-status').textContent).toBe('Em pausa curta');
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      profiles: Array<{
+        subjects: Array<{ studiedSeconds: number; completedPomodoros: number }>;
+      }>;
     };
-    expect(persisted.subjects[0]?.studiedSeconds).toBe(70);
-    expect(persisted.subjects[0]?.completedPomodoros).toBe(1);
+    expect(persisted.profiles[0]?.subjects[0]?.studiedSeconds).toBe(70);
+    expect(persisted.profiles[0]?.subjects[0]?.completedPomodoros).toBe(1);
   });
 
   it('supports dashboard checklist CRUD, expand/collapse, persistence, and survives reset-week', () => {
@@ -1119,7 +1124,6 @@ describe('app integration flows', () => {
     expect(getRequiredElement('#step-dashboard').classList.contains('hidden')).toBe(true);
     expect(evoNavBtn.getAttribute('aria-current')).toBe('page');
     expect(dashNavBtn.hasAttribute('aria-current')).toBe(false);
-    expect(getRequiredElement('#btn-header-reset').classList.contains('hidden')).toBe(true);
 
     // KPIs reflect 110s studied today (1min) and 2 sessions
     expect(getRequiredElement('#evo-kpi-today').textContent).toBe('1min');
@@ -1713,12 +1717,14 @@ describe('app integration flows', () => {
     expect(reloadedAppShell.hasAttribute('inert')).toBe(false);
 
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      cycleConfig: {
-        difficultyMultipliers: { easy: number; medium: number; hard: number };
-        weightValues: number[];
-      };
+      profiles: Array<{
+        cycleConfig: {
+          difficultyMultipliers: { easy: number; medium: number; hard: number };
+          weightValues: number[];
+        };
+      }>;
     };
-    expect(persisted.cycleConfig).toEqual({
+    expect(persisted.profiles[0]?.cycleConfig).toEqual({
       difficultyMultipliers: { easy: 1, medium: 2, hard: 3 },
       weightValues: [1, 2, 3, 4, 5],
     });
@@ -2048,9 +2054,9 @@ describe('app integration flows', () => {
 
     expect(getCardOrder()).toEqual(['História', 'Geografia']);
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
-      subjects: Array<{ id: string }>;
+      profiles: Array<{ subjects: Array<{ id: string }> }>;
     };
-    expect(persisted.subjects.map((subject) => subject.id)).toEqual(['s1', 's2']);
+    expect(persisted.profiles[0]?.subjects.map((subject) => subject.id)).toEqual(['s1', 's2']);
   });
 
   it('highlights next suggested subject, opens Pomodoro via quick Estudar button, updates on progress/reorder, and hides when all complete', () => {
@@ -3043,10 +3049,10 @@ describe('app integration flows', () => {
     app.destroy();
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
       step: string;
-      weeklyHours: number;
+      profiles: Array<{ weeklyHours: number }>;
       restDays: { weekdays: number[] };
     };
-    expect(persisted.weeklyHours).toBe(15);
+    expect(persisted.profiles[0]?.weeklyHours).toBe(15);
     expect(persisted.restDays.weekdays).toEqual([1]);
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...persisted, step: 'hours' }));
@@ -3449,5 +3455,268 @@ describe('app integration flows', () => {
     cappedNameInput.value = 'Nova Matéria Extra';
     cappedForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(cappedErrorEl.textContent).toContain(String(MAX_STORED_SUBJECTS));
+  });
+
+  it('creates, isolates, renames, switches, and deletes study profiles while preserving Evolution history', () => {
+    const alarmService = { unlockAudio: vi.fn(), playChime: vi.fn(async () => {}) };
+    app = createApp({ alarmService });
+
+    // Set up first profile with 10h and 1 subject
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '10';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLInputElement>('#subject-name-input').value = 'Direito';
+    getRequiredElement<HTMLFormElement>('#subject-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+
+    // Record a session on profile 1
+    getRequiredElement<HTMLButtonElement>('.subject-card .btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(60_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('1min');
+
+    // Open profile switcher -> Gerenciar perfis...
+    getRequiredElement<HTMLButtonElement>('#btn-profile-switcher').click();
+    expect(getRequiredElement('#profile-switcher-menu').classList.contains('hidden')).toBe(false);
+    getRequiredElement<HTMLButtonElement>('#btn-manage-profiles').click();
+    expect(getRequiredElement('#profile-manager-modal').classList.contains('hidden')).toBe(false);
+
+    // Only 1 profile exists -> delete button is disabled
+    const firstDeleteBtn = getRequiredElement<HTMLButtonElement>(
+      '.profile-manager-row .btn-danger-text',
+    );
+    expect(firstDeleteBtn.disabled).toBe(true);
+
+    // Create second profile
+    getRequiredElement<HTMLInputElement>('#new-profile-name-input').value = 'Faculdade';
+    getRequiredElement<HTMLFormElement>('#create-profile-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    expect(getRequiredElement('#profile-switcher-name').textContent).toBe('Faculdade');
+    getRequiredElement<HTMLButtonElement>('#btn-done-profile-manager').click();
+
+    // Second profile is isolated on step 1 with default 20h
+    expect(getRequiredElement('#step-hours').classList.contains('hidden')).toBe(false);
+    expect(getRequiredElement<HTMLInputElement>('#weekly-hours-input').value).toBe('20');
+
+    getRequiredElement<HTMLInputElement>('#weekly-hours-input').value = '16';
+    getRequiredElement<HTMLFormElement>('#hours-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLInputElement>('#subject-name-input').value = 'Cálculo';
+    getRequiredElement<HTMLFormElement>('#subject-form').dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    getRequiredElement<HTMLButtonElement>('#btn-go-dashboard').click();
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('0min');
+    expect(getRequiredElement('.subject-card-name').textContent).toBe('Cálculo');
+
+    // Record a session on profile 2
+    getRequiredElement<HTMLButtonElement>('.subject-card .btn-study').click();
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-toggle').click();
+    vi.advanceTimersByTime(120_000);
+    getRequiredElement<HTMLButtonElement>('#btn-pomo-save-exit').click();
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('2min');
+
+    // Evolution unifies both profiles by default (1min + 2min = 3min) and filters per profile
+    getRequiredElement<HTMLButtonElement>('#btn-nav-evolution').click();
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('3min');
+
+    const filterSelect = getRequiredElement<HTMLSelectElement>('#evo-profile-filter');
+    const facOption = Array.from(filterSelect.options).find((opt) => opt.text === 'Faculdade');
+    expect(facOption).toBeDefined();
+    filterSelect.value = facOption?.value ?? 'all';
+    filterSelect.dispatchEvent(new Event('change'));
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('2min');
+
+    // Switch back to all and delete profile 1 -> its session stays in Evolution
+    filterSelect.value = 'all';
+    filterSelect.dispatchEvent(new Event('change'));
+    getRequiredElement<HTMLButtonElement>('#btn-profile-switcher').click();
+    getRequiredElement<HTMLButtonElement>('#btn-manage-profiles').click();
+    const deleteButtons = document.querySelectorAll<HTMLButtonElement>(
+      '.profile-manager-row .btn-danger-text',
+    );
+    deleteButtons[0]?.click();
+    getRequiredElement<HTMLButtonElement>('.profile-delete-confirm .btn-danger').click();
+    getRequiredElement<HTMLButtonElement>('#btn-done-profile-manager').click();
+
+    expect(getRequiredElement('#evo-kpi-today').textContent).toBe('3min');
+    expect(document.querySelectorAll('.evo-session-item').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('exports valid JSON backup and merges Linux + Windows backups via preview without duplicating IDs', async () => {
+    const exported: Array<{ filename: string; content: string }> = [];
+    const backupIoService = {
+      exportBackupFile: vi.fn(async (filename: string, content: string) => {
+        exported.push({ filename, content });
+        return { method: 'browser' as const };
+      }),
+      readBackupFile: vi.fn(async (file: File) => file.text()),
+    };
+
+    const sharedSession = {
+      id: 'sess-shared',
+      profileId: 'prof-win-lin',
+      profileName: 'Concurso',
+      cycleId: 'cycle-1',
+      subjectId: 'subj-const',
+      subjectName: 'Constitucional',
+      subjectColor: '#4f46e5',
+      durationSeconds: 1500,
+      completedPomodoros: 1,
+      mode: 'focus' as const,
+      status: 'completed' as const,
+      dateKey: '2026-01-01',
+      completedAt: '2026-01-01T09:00:00.000Z',
+      updatedAt: '2026-01-01T09:00:00.000Z',
+    };
+
+    const windowsState = {
+      schemaVersion: 2 as const,
+      step: 'dashboard' as const,
+      activeProfileId: 'prof-win-lin',
+      profiles: [
+        {
+          id: 'prof-win-lin',
+          name: 'Concurso',
+          weeklyHours: 20,
+          subjects: [
+            {
+              id: 'subj-const',
+              name: 'Constitucional',
+              difficulty: 'medium' as const,
+              weight: 2,
+              studiedSeconds: 2100,
+              completedPomodoros: 1,
+              color: '#4f46e5',
+              checklist: [],
+              updatedAt: '2026-01-01T10:00:00.000Z',
+            },
+          ],
+          cycleConfig: {
+            difficultyMultipliers: { easy: 1, medium: 2, hard: 3 },
+            weightValues: [1, 2, 3, 4, 5],
+          },
+          currentCycleId: 'cycle-1',
+          cycleResetAt: '2026-01-01T00:00:00.000Z',
+          subjectOrderUpdatedAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T10:00:00.000Z',
+        },
+      ],
+      studySessions: [
+        sharedSession,
+        {
+          ...sharedSession,
+          id: 'sess-windows',
+          durationSeconds: 600,
+          completedPomodoros: 0,
+          status: 'partial' as const,
+          completedAt: '2026-01-01T11:00:00.000Z',
+          updatedAt: '2026-01-01T11:00:00.000Z',
+        },
+      ],
+      restDays: { weekdays: [], dates: [], excludedDates: [] },
+      restDaysUpdatedAt: '2026-01-01T00:00:00.000Z',
+      theme: null,
+      themeUpdatedAt: '2026-01-01T00:00:00.000Z',
+      pomodoroConfig: {
+        focusMin: 25,
+        shortBreakMin: 5,
+        longBreakMin: 15,
+        soundEnabled: true,
+        notificationsEnabled: true,
+      },
+      pomodoroConfigUpdatedAt: '2026-01-01T00:00:00.000Z',
+      tombstones: { profiles: [], subjects: [], checklistItems: [] },
+    };
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(windowsState));
+    app = createApp({ backupIoService });
+
+    // Open backup modal and test export
+    getRequiredElement<HTMLButtonElement>('#btn-open-backup').click();
+    getRequiredElement<HTMLButtonElement>('#btn-export-backup').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(exported).toHaveLength(1);
+    expect(exported[0]?.filename).toMatch(/^ciclo-de-estudos-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(getRequiredElement('#backup-status').textContent).toContain('exportado com sucesso');
+
+    // Reject invalid JSON file with clear pt-BR error
+    const badFile = new File(['{bad-json'], 'bad.json', { type: 'application/json' });
+    const fileInput = getRequiredElement<HTMLInputElement>('#backup-file-input');
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: [badFile],
+    });
+    fileInput.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(getRequiredElement('#backup-error').classList.contains('hidden')).toBe(false);
+    });
+    expect(getRequiredElement('#backup-error').textContent).toContain('JSON válido');
+
+    // Import Linux backup containing shared session + 1 unique Linux session (1800s)
+    const linuxBackup = {
+      format: 'study-cycle-backup',
+      schemaVersion: 2,
+      exportedAt: '2026-01-01T15:00:00.000Z',
+      data: {
+        activeProfileId: 'prof-win-lin',
+        profiles: windowsState.profiles,
+        studySessions: [
+          sharedSession,
+          {
+            ...sharedSession,
+            id: 'sess-linux',
+            durationSeconds: 1800,
+            completedPomodoros: 1,
+            completedAt: '2026-01-01T14:00:00.000Z',
+            updatedAt: '2026-01-01T14:00:00.000Z',
+          },
+        ],
+        restDays: windowsState.restDays,
+        restDaysUpdatedAt: windowsState.restDaysUpdatedAt,
+        theme: windowsState.theme,
+        themeUpdatedAt: windowsState.themeUpdatedAt,
+        pomodoroConfig: windowsState.pomodoroConfig,
+        pomodoroConfigUpdatedAt: windowsState.pomodoroConfigUpdatedAt,
+        tombstones: windowsState.tombstones,
+      },
+    };
+    const validFile = new File([JSON.stringify(linuxBackup)], 'linux.json', {
+      type: 'application/json',
+    });
+    Object.defineProperty(fileInput, 'files', {
+      configurable: true,
+      value: [validFile],
+    });
+    fileInput.dispatchEvent(new Event('change'));
+
+    await vi.waitFor(() => {
+      expect(getRequiredElement('#backup-merge-preview').classList.contains('hidden')).toBe(false);
+    });
+    expect(getRequiredElement('#backup-preview-list').textContent).toContain('1 sessão');
+    expect(getRequiredElement('#backup-preview-list').textContent).toContain('duplicada');
+
+    // Confirm merge -> total studied = 1500 + 600 + 1800 = 3900s (1h 05min), 2 pomodoros
+    getRequiredElement<HTMLButtonElement>('#btn-confirm-backup-merge').click();
+    getRequiredElement<HTMLButtonElement>('#btn-done-backup').click();
+
+    expect(getRequiredElement('#kpi-studied-time').textContent).toBe('1h 05min');
+    expect(getRequiredElement('#kpi-pomodoro-total').textContent).toBe('2 pomodoros concluídos');
+
+    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as {
+      studySessions: Array<{ id: string }>;
+    };
+    expect(persisted.studySessions.map((s) => s.id)).toEqual([
+      'sess-shared',
+      'sess-windows',
+      'sess-linux',
+    ]);
   });
 });

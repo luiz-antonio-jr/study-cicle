@@ -6,6 +6,7 @@ import {
   formatMultiplierValue,
   formatOvertimeClock,
 } from '../domain/formatters';
+import { getActiveProfile } from '../domain/profiles';
 import type {
   AppState,
   CalculatedSubject,
@@ -22,7 +23,6 @@ import {
   type NotificationPermissionStatus,
   type NotificationService,
 } from '../services/notifications';
-import { MAX_COMPLETED_POMODOROS, MAX_STUDIED_SECONDS } from '../services/storage';
 import {
   type ChecklistCallbacks,
   type ChecklistFocusTarget,
@@ -53,6 +53,7 @@ export interface PomodoroModalDeps {
   onRecordStudySession(params: {
     subjectId: string;
     durationSeconds: number;
+    completedPomodoros: number;
     mode: PomodoroMode;
     status: SessionCompletionStatus;
   }): string | null;
@@ -84,7 +85,9 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     if (!subjectId) {
       return null;
     }
-    return deps.getState().subjects.find((subject) => subject.id === subjectId) ?? null;
+    return (
+      getActiveProfile(deps.getState()).subjects.find((subject) => subject.id === subjectId) ?? null
+    );
   }
 
   function findCalculatedItem(subjectId: string | null): CalculatedSubject | null {
@@ -92,11 +95,12 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       return null;
     }
     const state = deps.getState();
+    const activeProfile = getActiveProfile(state);
     const calc = calculateCycle(
-      state.weeklyHours,
-      state.subjects,
+      activeProfile.weeklyHours,
+      activeProfile.subjects,
       state.pomodoroConfig.focusMin,
-      state.cycleConfig,
+      activeProfile.cycleConfig,
     );
     return calc.items.find((item) => item.id === subjectId) ?? null;
   }
@@ -190,27 +194,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     restoreChecklistFocus(el.pomoChecklistContainer, focusTarget);
   }
 
-  function creditFocusToActiveSubject(seconds: number, completedPomodoro: boolean): void {
-    if (!activeSubjectId || seconds <= 0) {
-      return;
-    }
-    const subject = findSubject(activeSubjectId);
-    if (!subject) {
-      return;
-    }
-    const rawStudied = Number(subject.studiedSeconds);
-    subject.studiedSeconds = Math.min(
-      MAX_STUDIED_SECONDS,
-      Math.max(0, Math.floor(Number.isFinite(rawStudied) ? rawStudied : 0)) + Math.floor(seconds),
-    );
-    if (completedPomodoro) {
-      const rawPomos = Number(subject.completedPomodoros);
-      subject.completedPomodoros = Math.min(
-        MAX_COMPLETED_POMODOROS,
-        Math.max(0, Math.floor(Number.isFinite(rawPomos) ? rawPomos : 0)) + 1,
-      );
-    }
-    deps.persist();
+  function refreshSubjectProgressUi(): void {
     updateSubjectProgress();
     deps.onSubjectProgressChanged();
   }
@@ -219,14 +203,17 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     if (activeOvertimeSessionId) {
       deps.onAppendStudySession(activeOvertimeSessionId, seconds);
       activeOvertimeSessionId = null;
+      refreshSubjectProgressUi();
       return;
     }
     deps.onRecordStudySession({
       subjectId,
       durationSeconds: seconds,
+      completedPomodoros: 0,
       mode: 'focus',
       status: 'overtime',
     });
+    refreshSubjectProgressUi();
   }
 
   function flushUnsavedOvertimeFocus(): void {
@@ -235,7 +222,6 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     }
     const secs = pomodoro.consumeUnsavedFocusSeconds();
     if (secs > 0) {
-      creditFocusToActiveSubject(secs, false);
       recordOvertimeFocus(activeSubjectId, secs);
     }
   }
@@ -329,14 +315,15 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
     const subjectName = subject ? subject.name : 'matéria';
 
     if (info.mode === 'focus') {
-      creditFocusToActiveSubject(info.creditedSeconds, true);
       if (activeSubjectId && info.creditedSeconds > 0) {
         activeOvertimeSessionId = deps.onRecordStudySession({
           subjectId: activeSubjectId,
           durationSeconds: info.creditedSeconds,
+          completedPomodoros: 1,
           mode: 'focus',
           status: 'completed',
         });
+        refreshSubjectProgressUi();
       }
       const durationLabel = formatDurationSeconds(info.creditedSeconds);
       const subjectGoalCompleted = isActiveSubjectCompleted();
@@ -574,16 +561,17 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       const wasOvertime = pomodoro.getState().isOvertime;
       const secs = pomodoro.consumeUnsavedFocusSeconds();
       if (secs > 0) {
-        creditFocusToActiveSubject(secs, false);
         if (wasOvertime) {
           recordOvertimeFocus(activeSubjectId, secs);
         } else {
           deps.onRecordStudySession({
             subjectId: activeSubjectId,
             durationSeconds: secs,
+            completedPomodoros: 0,
             mode: 'focus',
             status: 'partial',
           });
+          refreshSubjectProgressUi();
         }
       }
     }
@@ -640,6 +628,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
       () => {
         const state = deps.getState();
         state.pomodoroConfig.soundEnabled = !state.pomodoroConfig.soundEnabled;
+        state.pomodoroConfigUpdatedAt = new Date().toISOString();
         deps.persist();
         syncSoundButton();
         pomodoro?.configure(state.pomodoroConfig);
@@ -694,6 +683,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
         const state = deps.getState();
         const enabled = el.cfgPomoNotifications.checked;
         state.pomodoroConfig.notificationsEnabled = enabled;
+        state.pomodoroConfigUpdatedAt = new Date().toISOString();
         deps.persist();
         pomodoro?.configure(state.pomodoroConfig);
         syncNotificationsStatus();
@@ -721,6 +711,7 @@ export function createPomodoroModalController(deps: PomodoroModalDeps): Pomodoro
           Math.max(1, Math.round(Number(el.cfgLongMin.value) || 15)),
         );
         state.pomodoroConfig.notificationsEnabled = el.cfgPomoNotifications.checked;
+        state.pomodoroConfigUpdatedAt = new Date().toISOString();
         deps.persist();
         syncConfigInputs();
         pomodoro?.configure(state.pomodoroConfig);

@@ -60,6 +60,7 @@ export interface ChecklistItem {
   id: string;
   text: string;
   done: boolean;
+  updatedAt: string;
 }
 
 export interface ChecklistSummary {
@@ -76,20 +77,52 @@ export interface Subject {
   completedPomodoros: number;
   color: string;
   checklist: ChecklistItem[];
+  updatedAt: string;
+  legacyStudiedSeconds?: number;
+  legacyCompletedPomodoros?: number;
 }
 
 export type SessionCompletionStatus = 'completed' | 'partial' | 'overtime';
 
 export interface StudySession {
   id: string;
+  profileId: string;
+  profileName: string;
+  cycleId: string | null;
   subjectId: string;
   subjectName: string;
   subjectColor: string;
   durationSeconds: number;
+  completedPomodoros: number;
   mode: PomodoroMode;
   status: SessionCompletionStatus;
   dateKey: string; // Local calendar date 'YYYY-MM-DD'
   completedAt: string; // ISO 8601 timestamp
+  updatedAt: string; // ISO 8601 timestamp
+}
+
+export interface EntityTombstone {
+  id: string;
+  deletedAt: string;
+}
+
+export interface TombstoneRegistry {
+  profiles: EntityTombstone[];
+  subjects: EntityTombstone[];
+  checklistItems: EntityTombstone[];
+}
+
+export interface StudyProfile {
+  id: string;
+  name: string;
+  weeklyHours: number;
+  subjects: Subject[];
+  cycleConfig: CycleConfig;
+  currentCycleId: string;
+  cycleResetAt: string;
+  subjectOrderUpdatedAt: string;
+  updatedAt: string;
+  isPristine?: boolean;
 }
 
 export interface DailySubjectBreakdown {
@@ -195,14 +228,66 @@ export interface MonthlyCalendarGrid {
 }
 
 export interface AppState {
+  schemaVersion: 2;
   step: StepName;
-  weeklyHours: number;
-  subjects: Subject[];
+  activeProfileId: string;
+  profiles: StudyProfile[];
   studySessions: StudySession[];
   restDays: RestDaysConfig;
+  restDaysUpdatedAt: string;
   theme: ThemePreference;
+  themeUpdatedAt: string;
   pomodoroConfig: PomodoroConfig;
-  cycleConfig: CycleConfig;
+  pomodoroConfigUpdatedAt: string;
+  tombstones: TombstoneRegistry;
+}
+
+export interface BackupData {
+  activeProfileId: string;
+  profiles: StudyProfile[];
+  studySessions: StudySession[];
+  restDays: RestDaysConfig;
+  restDaysUpdatedAt: string;
+  theme: ThemePreference;
+  themeUpdatedAt: string;
+  pomodoroConfig: PomodoroConfig;
+  pomodoroConfigUpdatedAt: string;
+  tombstones: TombstoneRegistry;
+}
+
+export interface BackupPayload {
+  format: 'study-cycle-backup';
+  schemaVersion: 2;
+  exportedAt: string;
+  data: BackupData;
+}
+
+export interface MergeSummary {
+  replacedPristineLocal: boolean;
+  profilesAdded: number;
+  profilesUpdated: number;
+  profilesRemovedByTombstone: number;
+  subjectsAdded: number;
+  subjectsUpdated: number;
+  subjectsRemovedByTombstone: number;
+  checklistItemsAdded: number;
+  checklistItemsUpdated: number;
+  checklistItemsRemovedByTombstone: number;
+  sessionsAdded: number;
+  sessionsUpdated: number;
+  sessionsSkippedDuplicates: number;
+  restDaysUpdated: boolean;
+  pomodoroConfigUpdated: boolean;
+  themeUpdated: boolean;
+}
+
+export type BackupValidationResult =
+  | { readonly valid: true; readonly payload: BackupPayload }
+  | { readonly valid: false; readonly message: string };
+
+export interface BackupMergeResult {
+  readonly state: AppState;
+  readonly summary: MergeSummary;
 }
 
 export interface CalculatedSubject {

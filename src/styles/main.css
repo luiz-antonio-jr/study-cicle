@@ -215,7 +215,7 @@ body {
 
 .app-shell {
   min-height: 100vh;
-  max-width: 1040px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 24px 20px 64px;
 }
@@ -234,6 +234,8 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .brand-mark {
@@ -339,8 +341,10 @@ body {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .header-actions {
@@ -4250,5 +4254,399 @@ body.is-reordering-subjects * {
   .subject-card,
   .next-subject-callout {
     transition: none;
+  }
+}
+
+/* Profiles switcher & Header backup button */
+.profile-switcher {
+  position: relative;
+}
+
+.profile-switcher-btn,
+.header-backup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.profile-switcher-btn:hover,
+.header-backup-btn:hover {
+  border-color: var(--primary-text);
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.profile-switcher-btn:focus-visible,
+.header-backup-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.profile-switcher-name {
+  max-width: 125px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-switcher-chevron {
+  opacity: 0.7;
+  transition: transform 0.15s ease;
+}
+
+.profile-switcher-btn[aria-expanded="true"] .profile-switcher-chevron {
+  transform: rotate(180deg);
+}
+
+.profile-switcher-menu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 40;
+  min-width: 240px;
+  max-width: 300px;
+  padding: 0.35rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.profile-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.profile-switcher-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-switcher-item:hover {
+  background: var(--surface-subtle);
+}
+
+.profile-switcher-item.active {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.profile-switcher-item-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profile-switcher-item-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-switcher-item-meta {
+  font-size: 0.72rem;
+  color: var(--text-soft);
+}
+
+.profile-switcher-check {
+  display: inline-flex;
+  color: var(--primary-text);
+  flex-shrink: 0;
+}
+
+.profile-switcher-divider {
+  height: 1px;
+  margin: 0.35rem 0.25rem;
+  background: var(--border);
+}
+
+.profile-switcher-manage-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.profile-switcher-manage-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+/* Evolution profile filter & session profile badge */
+.evo-heading-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.evo-profile-filter-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.evo-profile-filter-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.evo-profile-filter-select {
+  padding: 0.42rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.evo-profile-filter-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.evo-session-profile-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Profile Manager Modal */
+.profile-manager-dialog {
+  max-width: 580px;
+}
+
+.create-profile-form {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.6rem;
+}
+
+.create-profile-form .text-input {
+  flex: 1;
+}
+
+.profile-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0.5rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.profile-manager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.profile-manager-row.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.profile-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.profile-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.profile-row-name {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.profile-active-badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.profile-row-meta {
+  font-size: 0.76rem;
+  color: var(--text-soft);
+}
+
+.profile-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.profile-rename-form {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.profile-rename-input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.profile-delete-confirm {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.profile-delete-warn {
+  font-size: 0.78rem;
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Backup & Merge Modal */
+.backup-modal-dialog {
+  max-width: 640px;
+}
+
+.backup-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+}
+
+.backup-action-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.backup-action-title {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.backup-action-desc {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.backup-merge-preview {
+  margin-top: 0.9rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+}
+
+.backup-preview-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.backup-preview-meta {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.backup-preview-list {
+  margin: 0 0 0.65rem;
+}
+
+.backup-preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .backup-actions-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-switcher-menu {
+    left: 0;
+    right: auto;
   }
 }

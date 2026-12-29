@@ -46,12 +46,17 @@ function makeSession(
   overrides: Partial<StudySession> & Pick<StudySession, 'id' | 'subjectId' | 'subjectName'>,
 ): StudySession {
   return {
+    profileId: 'prof-test',
+    profileName: 'Ciclo Principal',
+    cycleId: 'cycle-test',
     subjectColor: '#4f46e5',
     durationSeconds: 1500,
+    completedPomodoros: 1,
     mode: 'focus',
     status: 'completed',
     dateKey: '2026-12-24',
     completedAt: '2026-12-24T14:00:00.000Z',
+    updatedAt: '2026-12-24T14:00:00.000Z',
     ...overrides,
   };
 }
@@ -184,14 +189,19 @@ describe('session creation and sanitization', () => {
 
     expect(session).toEqual({
       id: 'sess-fixed',
+      profileId: '',
+      profileName: '',
+      cycleId: null,
       subjectId: 's1',
       subjectName: 'Matemática',
       subjectColor: '#4f46e5',
       durationSeconds: 1500,
+      completedPomodoros: 1,
       mode: 'focus',
       status: 'completed',
       dateKey: '2026-12-24',
       completedAt: now.toISOString(),
+      updatedAt: now.toISOString(),
     });
   });
 
@@ -211,14 +221,19 @@ describe('session creation and sanitization', () => {
 
     expect(migrated).toEqual({
       id: 'old-1',
+      profileId: '',
+      profileName: '',
+      cycleId: null,
       subjectId: 'hist',
       subjectName: 'História',
       subjectColor: '#0d9488',
       durationSeconds: 1800,
+      completedPomodoros: 1,
       mode: 'focus',
       status: 'completed',
       dateKey: '2026-11-15',
       completedAt: localTimestamp,
+      updatedAt: localTimestamp,
     });
 
     expect(sanitizeStudySession(null, 0)).toBeNull();

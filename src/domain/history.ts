@@ -1,3 +1,4 @@
+import { createEntityId, normalizeIsoTimestamp } from './ids';
 import type {
   CalendarDayCell,
   CalendarDayStatus,
@@ -16,10 +17,11 @@ import type {
   WeeklyStudySummary,
 } from './types';
 
-export const MAX_STORED_SESSIONS = 2000;
+export const MAX_STORED_SESSIONS = 10_000;
 export const MAX_STORED_REST_DATES = 2000;
 export const MAX_SESSION_DURATION_SECONDS = 86_400;
 export const MAX_SESSION_ID_LENGTH = 64;
+export const MAX_SESSION_COMPLETED_POMODOROS = 1000;
 export const MIN_VALID_YEAR = 1970;
 export const MAX_VALID_YEAR = 2100;
 
@@ -399,15 +401,19 @@ export function shiftYearMonth(
 }
 
 export function createStudySessionId(): string {
-  return `sess-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  return createEntityId('sess');
 }
 
 export interface CreateStudySessionParams {
   id?: string;
+  profileId?: string;
+  profileName?: string;
+  cycleId?: string | null;
   subjectId: string;
   subjectName: string;
   subjectColor: string;
   durationSeconds: number;
+  completedPomodoros?: number;
   mode: PomodoroMode;
   status: SessionCompletionStatus;
   now?: Date;
@@ -421,20 +427,40 @@ export function createStudySession(params: CreateStudySessionParams): StudySessi
   }
   const durationSeconds = Math.min(MAX_SESSION_DURATION_SECONDS, rawDuration);
   const now = params.now ?? new Date();
+  const completedAt = now.toISOString();
   const subjectColor = HEX_COLOR_RE.test(params.subjectColor)
     ? params.subjectColor
     : FALLBACK_COLOR;
+  const defaultCompletedPomodoros =
+    params.mode === 'focus' && (params.status === 'completed' || params.status === 'overtime')
+      ? 1
+      : 0;
+  const completedPomodoros =
+    params.completedPomodoros !== undefined && Number.isFinite(params.completedPomodoros)
+      ? Math.min(
+          MAX_SESSION_COMPLETED_POMODOROS,
+          Math.max(0, Math.floor(params.completedPomodoros)),
+        )
+      : defaultCompletedPomodoros;
 
   return {
     id: params.id ?? createStudySessionId(),
+    profileId: (params.profileId ?? '').trim().slice(0, MAX_SESSION_ID_LENGTH),
+    profileName: (params.profileName ?? '').trim().slice(0, 60),
+    cycleId:
+      typeof params.cycleId === 'string' && params.cycleId.trim()
+        ? params.cycleId.trim().slice(0, MAX_SESSION_ID_LENGTH)
+        : null,
     subjectId: params.subjectId,
     subjectName,
     subjectColor,
     durationSeconds,
+    completedPomodoros,
     mode: params.mode,
     status: params.status,
     dateKey: toLocalDateKey(now),
-    completedAt: now.toISOString(),
+    completedAt,
+    updatedAt: completedAt,
   };
 }
 
@@ -490,16 +516,40 @@ export function sanitizeStudySession(raw: unknown, index: number): StudySession 
     dateKey = toLocalDateKey(new Date());
   }
 
+  const rawProfileId =
+    typeof record.profileId === 'string'
+      ? record.profileId.trim().slice(0, MAX_SESSION_ID_LENGTH)
+      : '';
+  const profileName =
+    typeof record.profileName === 'string' ? record.profileName.trim().slice(0, 60) : '';
+  const cycleId =
+    typeof record.cycleId === 'string' && record.cycleId.trim()
+      ? record.cycleId.trim().slice(0, MAX_SESSION_ID_LENGTH)
+      : null;
+  const rawCompletedPomodoros = Number(record.completedPomodoros);
+  const defaultCompletedPomodoros =
+    mode === 'focus' && (status === 'completed' || status === 'overtime') ? 1 : 0;
+  const completedPomodoros =
+    typeof record.completedPomodoros === 'number' && Number.isFinite(rawCompletedPomodoros)
+      ? Math.min(MAX_SESSION_COMPLETED_POMODOROS, Math.max(0, Math.floor(rawCompletedPomodoros)))
+      : defaultCompletedPomodoros;
+  const updatedAt = normalizeIsoTimestamp(record.updatedAt, completedAt);
+
   return {
     id,
+    profileId: rawProfileId,
+    profileName,
+    cycleId,
     subjectId,
     subjectName: subjectName.slice(0, 80),
     subjectColor,
     durationSeconds,
+    completedPomodoros,
     mode,
     status,
     dateKey,
     completedAt,
+    updatedAt,
   };
 }
 

@@ -3,13 +3,19 @@ import type { StepName } from '../domain/types';
 export interface AppElements {
   appShell: HTMLElement;
   reorderStatus: HTMLElement;
+  profileSwitcher: HTMLElement;
+  btnProfileSwitcher: HTMLButtonElement;
+  profileSwitcherName: HTMLElement;
+  profileSwitcherMenu: HTMLElement;
+  profileSwitcherList: HTMLElement;
+  btnManageProfiles: HTMLButtonElement;
+  btnOpenBackup: HTMLButtonElement;
   stepper: HTMLElement;
   stepNavButtons: NodeListOf<HTMLButtonElement>;
   headerActions: HTMLElement;
   btnNavDashboard: HTMLButtonElement;
   btnNavEvolution: HTMLButtonElement;
   btnHeaderEdit: HTMLButtonElement;
-  btnHeaderReset: HTMLButtonElement;
   btnThemeToggle: HTMLButtonElement;
   iconThemeMoon: SVGElement;
   iconThemeSun: SVGElement;
@@ -71,6 +77,7 @@ export interface AppElements {
   btnResetWeek: HTMLButtonElement;
 
   // Step 4: Evolution
+  evoProfileFilter: HTMLSelectElement;
   evoKpiToday: HTMLElement;
   evoKpiTodayMeta: HTMLElement;
   evoKpiWeek: HTMLElement;
@@ -204,6 +211,32 @@ export interface AppElements {
   btnCycleCompleteLater: HTMLButtonElement;
   btnCycleCompleteReplan: HTMLButtonElement;
   btnCycleCompleteReset: HTMLButtonElement;
+
+  // Profile Manager Modal
+  profileManagerModal: HTMLElement;
+  btnCloseProfileManager: HTMLButtonElement;
+  btnDoneProfileManager: HTMLButtonElement;
+  createProfileForm: HTMLFormElement;
+  newProfileNameInput: HTMLInputElement;
+  btnCreateProfile: HTMLButtonElement;
+  profileManagerError: HTMLElement;
+  profileManagerStatus: HTMLElement;
+  profileManagerList: HTMLElement;
+
+  // Backup & Merge Modal
+  backupModal: HTMLElement;
+  btnCloseBackup: HTMLButtonElement;
+  btnDoneBackup: HTMLButtonElement;
+  btnExportBackup: HTMLButtonElement;
+  btnImportBackup: HTMLButtonElement;
+  backupFileInput: HTMLInputElement;
+  backupError: HTMLElement;
+  backupStatus: HTMLElement;
+  backupMergePreview: HTMLElement;
+  backupPreviewMeta: HTMLElement;
+  backupPreviewList: HTMLElement;
+  btnCancelBackupMerge: HTMLButtonElement;
+  btnConfirmBackupMerge: HTMLButtonElement;
 }
 
 function getById<T extends Element>(root: ParentNode, id: string): T {
@@ -227,13 +260,19 @@ export function queryAppElements(root: Document = document): AppElements {
   return {
     appShell: queryRequired<HTMLElement>(root, '.app-shell'),
     reorderStatus: getById<HTMLElement>(root, 'reorder-status'),
+    profileSwitcher: getById<HTMLElement>(root, 'profile-switcher'),
+    btnProfileSwitcher: getById<HTMLButtonElement>(root, 'btn-profile-switcher'),
+    profileSwitcherName: getById<HTMLElement>(root, 'profile-switcher-name'),
+    profileSwitcherMenu: getById<HTMLElement>(root, 'profile-switcher-menu'),
+    profileSwitcherList: getById<HTMLElement>(root, 'profile-switcher-list'),
+    btnManageProfiles: getById<HTMLButtonElement>(root, 'btn-manage-profiles'),
+    btnOpenBackup: getById<HTMLButtonElement>(root, 'btn-open-backup'),
     stepper: getById<HTMLElement>(root, 'stepper'),
     stepNavButtons: root.querySelectorAll<HTMLButtonElement>('[data-step-nav]'),
     headerActions: getById<HTMLElement>(root, 'header-actions'),
     btnNavDashboard: getById<HTMLButtonElement>(root, 'btn-nav-dashboard'),
     btnNavEvolution: getById<HTMLButtonElement>(root, 'btn-nav-evolution'),
     btnHeaderEdit: getById<HTMLButtonElement>(root, 'btn-header-edit'),
-    btnHeaderReset: getById<HTMLButtonElement>(root, 'btn-header-reset'),
     btnThemeToggle: getById<HTMLButtonElement>(root, 'btn-theme-toggle'),
     iconThemeMoon: getById<SVGElement>(root, 'icon-theme-moon'),
     iconThemeSun: getById<SVGElement>(root, 'icon-theme-sun'),
@@ -300,6 +339,7 @@ export function queryAppElements(root: Document = document): AppElements {
     btnEditCycle: getById<HTMLButtonElement>(root, 'btn-edit-cycle'),
     btnResetWeek: getById<HTMLButtonElement>(root, 'btn-reset-week'),
 
+    evoProfileFilter: getById<HTMLSelectElement>(root, 'evo-profile-filter'),
     evoKpiToday: getById<HTMLElement>(root, 'evo-kpi-today'),
     evoKpiTodayMeta: getById<HTMLElement>(root, 'evo-kpi-today-meta'),
     evoKpiWeek: getById<HTMLElement>(root, 'evo-kpi-week'),
@@ -429,5 +469,29 @@ export function queryAppElements(root: Document = document): AppElements {
     btnCycleCompleteLater: getById<HTMLButtonElement>(root, 'btn-cycle-complete-later'),
     btnCycleCompleteReplan: getById<HTMLButtonElement>(root, 'btn-cycle-complete-replan'),
     btnCycleCompleteReset: getById<HTMLButtonElement>(root, 'btn-cycle-complete-reset'),
+
+    profileManagerModal: getById<HTMLElement>(root, 'profile-manager-modal'),
+    btnCloseProfileManager: getById<HTMLButtonElement>(root, 'btn-close-profile-manager'),
+    btnDoneProfileManager: getById<HTMLButtonElement>(root, 'btn-done-profile-manager'),
+    createProfileForm: getById<HTMLFormElement>(root, 'create-profile-form'),
+    newProfileNameInput: getById<HTMLInputElement>(root, 'new-profile-name-input'),
+    btnCreateProfile: getById<HTMLButtonElement>(root, 'btn-create-profile'),
+    profileManagerError: getById<HTMLElement>(root, 'profile-manager-error'),
+    profileManagerStatus: getById<HTMLElement>(root, 'profile-manager-status'),
+    profileManagerList: getById<HTMLElement>(root, 'profile-manager-list'),
+
+    backupModal: getById<HTMLElement>(root, 'backup-modal'),
+    btnCloseBackup: getById<HTMLButtonElement>(root, 'btn-close-backup'),
+    btnDoneBackup: getById<HTMLButtonElement>(root, 'btn-done-backup'),
+    btnExportBackup: getById<HTMLButtonElement>(root, 'btn-export-backup'),
+    btnImportBackup: getById<HTMLButtonElement>(root, 'btn-import-backup'),
+    backupFileInput: getById<HTMLInputElement>(root, 'backup-file-input'),
+    backupError: getById<HTMLElement>(root, 'backup-error'),
+    backupStatus: getById<HTMLElement>(root, 'backup-status'),
+    backupMergePreview: getById<HTMLElement>(root, 'backup-merge-preview'),
+    backupPreviewMeta: getById<HTMLElement>(root, 'backup-preview-meta'),
+    backupPreviewList: getById<HTMLElement>(root, 'backup-preview-list'),
+    btnCancelBackupMerge: getById<HTMLButtonElement>(root, 'btn-cancel-backup-merge'),
+    btnConfirmBackupMerge: getById<HTMLButtonElement>(root, 'btn-confirm-backup-merge'),
   };
 }

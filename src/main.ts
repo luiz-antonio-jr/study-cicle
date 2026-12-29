@@ -1,4 +1,3 @@
-import './styles/main.css';
 import { createApp } from './ui/app';
 
 if (document.readyState === 'loading') {
